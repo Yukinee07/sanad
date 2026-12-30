@@ -1,0 +1,108 @@
+import { Link } from "wouter";
+import { useApi, type Collection, type Hadith, type Stats } from "../api";
+import { Trouble, num, personName, plural } from "../parts/bits";
+import { script } from "../parts/Fatwa";
+import { SearchBox } from "../parts/SearchBox";
+import { EXAMPLES } from "../site";
+
+export function Home() {
+  const { data, error, retry } = useApi<{ collections: Collection[]; stats: Stats }>("/api/collections");
+  const first = useApi<Hadith>("/api/hadith/bukhari:1").data;
+  const chain = first?.tree ? [...first.tree.nodes].sort((a, b) => a.depth - b.depth) : [];
+  return (
+    <>
+      <section className="hero">
+        <div className="ask">
+          <h1>Ask, and read what the hadith say</h1>
+          <p className="lede">
+            You get the narrations themselves, the most authentic first, with the scholars who graded each one and the people who passed it on. Fatwas on the same question stand apart from them.
+          </p>
+          <SearchBox big focus />
+          <ul className="examples" aria-label="Examples to try">
+            {EXAMPLES.map((e) => (
+              <li key={e}>
+                <Link href={`/search?q=${encodeURIComponent(e)}`} {...(/[ٹڈڑںےہ]/.test(e) ? script("ur") : {})}>
+                  {e}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <Link href="/hadith/bukhari:1" className="opening" aria-label="Open Sahih al-Bukhari 1: actions are judged by intentions">
+          <ol>
+            {chain.map((n, i) => (
+              <li key={n.id} className={i === 0 ? "source" : ""} style={{ "--i": i } as React.CSSProperties}>
+                <span>{personName(n)}</span>
+                {n.death && <small>died {n.death} AH</small>}
+              </li>
+            ))}
+          </ol>
+          {first && (
+            <p>
+              How the first hadith in Sahih al-Bukhari reached its book, seven people from the Prophet ﷺ to the page.
+            </p>
+          )}
+        </Link>
+      </section>
+
+      <section className="shelf">
+        <h2>The collections</h2>
+        {data && (
+          <p className="lede">
+            {num(data.stats.entries)} entries in {data.stats.collections} collections, {num(data.stats.english)} of them in English. Behind them is an Arabic library of{" "}
+            {num(data.stats.library)} reports from {data.stats.library_books} books, used to trace every route a narration took.
+          </p>
+        )}
+        {error ? <Trouble error={error} retry={retry} inline /> : <CollectionList items={data?.collections ?? []} />}
+      </section>
+    </>
+  );
+}
+
+const TIER = ["", "Sahih", "Hasan", "Scholars differ", "Da'if", "Very weak or fabricated", "Not graded here"];
+const SHELVES = [1, 2, 3, 6, 4, 5]; // the order used on the results page
+
+export function CollectionList({ items }: { items: Collection[] }) {
+  return (
+    <>
+    {items.length > 0 && (
+      <ul className="key" aria-label="What the bars mean">
+        {SHELVES.map((t) => (
+          <li key={t}>
+            <i className={`g${t}`} />
+            {TIER[t]}
+          </li>
+        ))}
+      </ul>
+    )}
+    <ul className="colls">
+      {items.map((c) => {
+        const parts = SHELVES.map((t) => ({ t, n: c.tiers[t] ?? 0 })).filter((p) => p.n);
+        return (
+          <li key={c.id}>
+            <Link href={`/collections/${c.id}`} className="coll-name">
+              {c.name_en}
+            </Link>
+            <bdi lang="ar" className="coll-ar">
+              {c.name_ar}
+            </bdi>
+            <span className="soft">
+              {c.author_en}
+              {c.died_ah ? `, died ${c.died_ah} AH` : ""}
+            </span>
+            <span className="coll-n">
+              {plural(c.n, "entry", "entries")}
+              {c.n_en === 0 && ", Arabic only"}
+            </span>
+            <span className="bar" role="img" aria-label={parts.map((p) => `${TIER[p.t]} ${num(p.n)}`).join(", ")}>
+              {parts.map((p) => (
+                <i key={p.t} className={`g${p.t}`} style={{ flexGrow: p.n }} title={`${TIER[p.t]}: ${num(p.n)}`} />
+              ))}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+    </>
+  );
+}

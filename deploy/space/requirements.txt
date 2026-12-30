@@ -1,0 +1,7 @@
+fastapi
+uvicorn[standard]
+numpy==2.6.0
+onnxruntime==1.32.0
+tokenizers==1.0.1
+torch==2.13.0
+safetensors

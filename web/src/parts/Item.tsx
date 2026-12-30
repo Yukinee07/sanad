@@ -1,0 +1,112 @@
+import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { Link, useLocation } from "wouter";
+import type { Card, LibraryCard } from "../api";
+import { Arabic, Grade, KIND, Teller, gradedBy, listed, opening } from "./bits";
+
+/** Long narrations are folded, and unfold in place. `short` stands in while folded. */
+export function Fold({ children, short, lines }: { children: ReactNode; short?: ReactNode; lines: number }) {
+  const [open, setOpen] = useState(false);
+  const [long, setLong] = useState(false);
+  const el = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const n = el.current;
+    if (!n || open) return;
+    const look = () => setLong(n.scrollHeight > n.clientHeight + 4);
+    look();
+    const ro = new ResizeObserver(look);
+    ro.observe(n);
+    document.fonts?.ready.then(look);
+    return () => ro.disconnect();
+  }, [open]);
+  return (
+    <>
+      <div ref={el} className={open ? "fold" : "fold shut"} style={{ "--lines": lines } as CSSProperties}>
+        {(!open && short) || children}
+      </div>
+      {(long || open || !!short) && (
+        <button className="link more" onClick={() => setOpen(!open)} aria-expanded={open}>
+          {open ? "Show less" : "Show all of it"}
+        </button>
+      )}
+    </>
+  );
+}
+
+/** A click anywhere on a card opens it, unless it was on a link or the reader is selecting text. */
+export function useOpen(href: string) {
+  const [, go] = useLocation();
+  return (e: MouseEvent) => {
+    if ((e.target as HTMLElement).closest("a, button, summary") || getSelection()?.toString()) return;
+    if (e.ctrlKey || e.metaKey) open(href, "_blank", "noreferrer");
+    else go(href);
+  };
+}
+
+export function Item({ card, arabic = false }: { card: Card; arabic?: boolean }) {
+  const href = `/hadith/${card.slug}`;
+  return (
+    <article className="item" onClick={useOpen(href)}>
+      <p className="from">
+        <span>
+          From <Teller card={card} />
+        </span>
+        {card.type && KIND[card.type] && <span className="kind">{KIND[card.type]}</span>}
+      </p>
+      {card.en ? (
+        <Fold lines={6} short={card.focus ? <p className="en">… {card.en.slice(card.focus)}</p> : undefined}>
+          <p className="en">
+            {opening(card, card.en)}
+            {card.en}
+          </p>
+        </Fold>
+      ) : (
+        !arabic && <p className="soft small">Arabic only. There is no English translation of this one in our sources.</p>
+      )}
+      {(arabic || !card.en) && (
+        <Fold lines={5}>
+          <Arabic>{card.ar}</Arabic>
+        </Fold>
+      )}
+      {card.notes.map((n) => (
+        <p key={n} className="aside">
+          {n}
+        </p>
+      ))}
+      {card.why && <p className="aside">{card.why}</p>}
+      <p className="ref">
+        <Link href={href} className="open">
+          {card.label}
+        </Link>
+        <Grade tier={card.tier}>{card.grade}</Grade>
+        <span className="soft">{gradedBy(card)}</span>
+        {!!card.also && (
+          <span className="soft">
+            Also in {listed(card.also_in ?? [])}
+            {card.also > (card.also_in?.length ?? 0) && `, ${card.also} places in all`}
+          </span>
+        )}
+      </p>
+    </article>
+  );
+}
+
+export function LibraryItem({ card }: { card: LibraryCard }) {
+  const href = `/library/${card.id}`;
+  return (
+    <article className="item" onClick={useOpen(href)}>
+      <Fold lines={4}>
+        <Arabic>{card.ar}</Arabic>
+      </Fold>
+      <p className="ref">
+        <Link href={href} className="open">
+          <bdi lang="ar">{card.book}</bdi>, no. {card.no}
+        </Link>
+        <Grade tier={card.tier}>{card.grade}</Grade>
+        <span className="soft">
+          <bdi lang="ar">{card.author}</bdi>
+          {card.died ? `, died ${card.died} AH` : ""}
+        </span>
+      </p>
+    </article>
+  );
+}
