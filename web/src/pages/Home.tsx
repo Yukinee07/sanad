@@ -1,6 +1,6 @@
 import { Link } from "wouter";
 import { useApi, type Collection, type Hadith, type Stats } from "../api";
-import { Trouble, num, personName, plural } from "../parts/bits";
+import { Trouble, Waiting, num, personName, plural } from "../parts/bits";
 import { script } from "../parts/Fatwa";
 import { SearchBox } from "../parts/SearchBox";
 import { EXAMPLES } from "../site";
@@ -53,6 +53,7 @@ export function Home() {
             {num(data.stats.library)} reports from {data.stats.library_books} books, used to trace every route a narration took.
           </p>
         )}
+        {!data && !error && <Waiting what="Opening the collections" />}
         {error ? <Trouble error={error} retry={retry} inline /> : <CollectionList items={data?.collections ?? []} />}
       </section>
     </>
