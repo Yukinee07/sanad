@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import {
   get, useApi, useKept,
@@ -8,7 +8,7 @@ import { Arabic, Grade, KIND, Teller, Trouble, Waiting, num, opening, plural } f
 import { FatwaItem, TONGUE } from "../parts/Fatwa";
 import { Fold, Item, LibraryItem } from "../parts/Item";
 import { useMore } from "../parts/more";
-import { Urdu, useTongue, type Tongue } from "../parts/tongue";
+import { Urdu, choose, useTongue, type Tongue } from "../parts/tongue";
 
 const TERM = /^\W*(what|meaning|define|definition)\b.*\b(sahih|hasan|da.?if|isnad|sanad|matn|mawquf|marfu.?|mawdu.?|mutawatir|gharib|mursal|qudsi|hadiths?)\b/i;
 /** Someone who asks about this may be asking about themselves. */
@@ -25,6 +25,9 @@ export function Search() {
   const prophetic = params.get("prophetic") === "1";
   const [asked, setAsked] = useState<string | null>(null); // "1", "0", or as the language has it
   const tongue = useTongue();
+  useEffect(() => {
+    if (tongue) choose(tongue); // a shared link brings its language along, also to the pages opened from it
+  }, [tongue]);
   const key = `${asks(q, tongue)}${coll ? `&coll=${encodeURIComponent(coll)}` : ""}${prophetic ? "&prophetic=true" : ""}`;
   const now = useApi<SearchResult>(q ? `/api/search?${key}` : null);
   const { error, retry } = now;
