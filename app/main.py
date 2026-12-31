@@ -89,6 +89,7 @@ def _list_item(x) -> dict:
 @app.get("/api/search")
 def search(
     q: str = Query(min_length=1, max_length=4000),
+    tongue: str = Query("", pattern="^(en|ar|ur|ms)?$"),  # the language the visitor chose
     coll: str = Query("", max_length=300),
     prophetic: bool = False,
     tier: int | None = Query(None, ge=1, le=6),
@@ -101,14 +102,14 @@ def search(
     known = set(store.collections())
     colls = tuple(sorted({c for c in coll.split(",") if c in known}))
     if tier is not None:  # more of one group
-        part = [x for x in _shown(engine.search(q), colls, prophetic) if x["tier"] == tier]
+        part = [x for x in _shown(engine.search(q, tongue), colls, prophetic) if x["tier"] == tier]
         return {"tier": tier, "count": len(part), "items": [_list_item(x) for x in part[offset : offset + limit]]}
-    return _first_page(q, colls, prophetic, limit)
+    return _first_page(q, tongue, colls, prophetic, limit)
 
 
 @lru_cache(maxsize=200)
-def _first_page(q: str, colls: tuple[str, ...], prophetic: bool, limit: int) -> dict:
-    res = engine.search(q)
+def _first_page(q: str, tongue: str, colls: tuple[str, ...], prophetic: bool, limit: int) -> dict:
+    res = engine.search(q, tongue)
     items = _shown(res, colls, prophetic)
     by_tier: dict[int, list] = {}
     for x in items:
@@ -123,8 +124,9 @@ def _first_page(q: str, colls: tuple[str, ...], prophetic: bool, limit: int) -> 
         c = detail.card(e["id"])
         quotes.append({k: c[k] for k in ("slug", "label", "tier", "grade", "from", "from_text", "narrator", "agree", "type", "said_by", "basis")} | {k: e[k] for k in ("text", "start", "end", "before", "after")})
         quotes[-1]["ar"] = detail.told_ar(c["slug"]) if res.lang == "ar" else None  # a question in Arabic is answered in Arabic
+        quotes[-1]["ur"] = c["ur"]
     return {
-        "query": res.query, "lang": res.lang, "total": len(items), "confident": res.confident, "absent": res.absent, "books": res.books,
+        "query": res.query, "lang": res.lang, "translated": res.translated, "total": len(items), "confident": res.confident, "absent": res.absent, "books": res.books,
         "only": {"id": res.only, "name": store.collections()[res.only]["name_en"], "about": res.read_as} if res.only and not colls else None, "respelt": res.respelt, "no_such": res.no_such, "closest_weak": doubtful,
         "exact": detail.card(store.db().execute("SELECT id FROM hadith WHERE slug=?", (res.exact,)).fetchone()[0]) if res.exact else None,
         "answer": quotes, "llm": llm.enabled(),
@@ -147,29 +149,29 @@ def _fatwas(res) -> dict:
 
 
 @app.get("/api/search/library")
-def search_library(q: str = Query(min_length=1, max_length=4000), offset: int = Query(0, ge=0, le=100_000)):
-    res = engine.search(q)
+def search_library(q: str = Query(min_length=1, max_length=4000), tongue: str = Query("", pattern="^(en|ar|ur|ms)?$"), offset: int = Query(0, ge=0, le=100_000)):
+    res = engine.search(q, tongue)
     return {"count": len(res.library), "items": [detail.library_card(x["kg"]) for x in res.library[offset : offset + 12]]}
 
 
 @app.get("/api/search/fatwas")
 def search_fatwas(
-    q: str = Query(min_length=1, max_length=4000), body: str = Query("", max_length=20), lang: str = Query("", pattern="^(en|ur)?$"), offset: int = Query(0, ge=0, le=100_000), limit: int = Query(12, ge=1, le=50)
+    q: str = Query(min_length=1, max_length=4000), tongue: str = Query("", pattern="^(en|ar|ur|ms)?$"), body: str = Query("", max_length=20), lang: str = Query("", pattern="^(en|ur)?$"), offset: int = Query(0, ge=0, le=100_000), limit: int = Query(12, ge=1, le=50)
 ):
-    every = engine.search(q).fatwas
+    every = engine.search(q, tongue).fatwas
     found = [i for i, _ in every.get(lang or next(iter(every), ""), []) if not body or fatwas.row(i)["body"] == body]
     return {"count": len(found), "items": [fatwas.short(i) for i in found[offset : offset + limit]]}
 
 
 @app.post("/api/summary")
-def summary(q: str = Query(min_length=1, max_length=4000)):
+def summary(q: str = Query(min_length=1, max_length=4000), tongue: str = Query("", pattern="^(en|ar|ur|ms)?$")):
     if not llm.enabled():
         raise HTTPException(404, "Summaries are not switched on.")
-    res = engine.search(q)
+    res = engine.search(q, tongue)
     top = [x for x in res.items if x["p"] >= 0.4 and engine.has_en[x["id"]] and x["tier"] <= 4][:12]
     if not top:
         return {"ok": True, "answered": False, "points": [], "dropped": 0}
-    return llm.summarise(q, [detail.card(x["id"]) for x in top])
+    return llm.summarise(res.translated or q, [detail.card(x["id"]) for x in top])
 
 
 @app.get("/api/hadith/{slug}")

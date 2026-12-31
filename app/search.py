@@ -21,12 +21,12 @@ from pathlib import Path
 
 import numpy as np
 
-from app import fatwas, glossary, known, store
+from app import fatwas, glossary, known, malay, store
 from app.asked import Asked
 from app.embed import MODELS, Embedder
 from app.rerank import Reranker
 from app.same import fold
-from app.text import ar_bare, ar_index_text, ar_norm, ar_query_terms, clean_question, en_fold, en_index_text, is_arabic, passages
+from app.text import ar_bare, ar_index_text, ar_norm, ar_query_terms, clean_question, en_fold, en_index_text, is_arabic, is_urdu, passages, ur_query_terms
 
 READ = 110  # candidates the cross-encoder reads
 LONG = 9  # words: from here on a question tells a story, and the small reading model loses the point of it
@@ -35,6 +35,8 @@ MODEL = json.loads((Path(__file__).parent / "relevance.json").read_text())
 SHOW, SURE, LIB_SHOW = MODEL["show"], MODEL["sure"], MODEL["library"]
 SURE_LONG = MODEL["sure_long"]  # so are questions that tell a story
 SURE_OTHER = MODEL["sure_other"]  # questions in other languages are read less exactly
+UNREAD_UR = 0.3
+SURE_UR = MODEL["sure_ur"]  # questions in Urdu are read against the narrations in Urdu
 DIRECT = 0.97  # the words typed are in the narration, or name it
 # How sure it is that a question asks the same as one on the list of common questions,
 # given how close the two are. Set below what was measured when the list was first written.
@@ -75,7 +77,7 @@ ALIASES_AR = {
     "ibnmajah": "(?:سنن )?ابن ماجه", "malik": "(?:ال)?موطا(?: مالك)?|مالك", "ahmad": "(?:مسند )?احمد|المسند", "darimi": "(?:سنن )?(?:ال)?دارمي", "adab": "الادب المفرد",
     "shamail": "الشمايل(?: المحمديه)?", "riyadussalihin": "رياض الصالحين", "bulugh": "بلوغ المرام", "mishkat": "(?:ال)?مشكاه(?: المصابيح)?", "nawawi40": "(?:الاربع[وي]ن )?(?:ال)?نوو[يه]ه?",
 }
-_REF = [(cid, re.compile(rf"^(?:(?:hadith|hadeeth)\s+)?(?:(?:al|at|an|ad|as) )?(?:{names})\s*(?:hadith|no|number|#|:)?\s*(\d+)\s*([a-z])?$")) for cid, names in ALIASES.items()]
+_REF = [(cid, re.compile(rf"^(?:(?:hadith|hadeeth|hadis|hadits)\s+)?(?:(?:al|at|an|ad|as) )?(?:{names})\s*(?:hadith|no|number|#|:)?\s*(\d+)\s*([a-z])?$")) for cid, names in ALIASES.items()]
 _REF_AR = [(cid, re.compile(rf"^(?:(?:ال)?حديث |رواه |اخرجه )*(?:{names}) (?:(?:حديث|رقم|برقم|ح) )*(\d+)$")) for cid, names in ALIASES_AR.items()]
 _DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
 
@@ -98,13 +100,16 @@ def skeleton(w: str) -> str:
 def weigh(m: dict, x: np.ndarray, lang: str, words: int = 0) -> np.ndarray:
     """Chance that a narration truly bears on the question. The weights were fitted
     on hand-labelled questions (pipeline/fit_relevance.py)."""
-    kind = "" if lang == "en" else "_other"
+    kind = {"en": "", "ur": "_ur"}.get(lang, "_other")
     full, part = m["read_long" if lang == "en" and words >= LONG else "read" + kind], m["unread" + kind]
     read = ~np.isnan(x[:, -1])
     z = np.zeros(len(x))
     z[read] = x[read] @ np.array(full["w"]) + full["b"]
     z[~read] = x[~read, :-1] @ np.array(part["w"]) + part["b"]
-    return 1 / (1 + np.exp(-z))
+    p = 1 / (1 + np.exp(-z))
+    if lang == "ur":  # one that was not read may be shown, but does not come before those that were
+        p[~read] = np.minimum(p[~read], UNREAD_UR)
+    return p
 
 
 @dataclass
@@ -112,6 +117,7 @@ class Result:
     query: str
     lang: str
     read_as: str = ""  # the question as it was searched for: Latin-letter Urdu is read in English
+    translated: str = ""  # a question in Malay, as a program put it into English
     exact: str | None = None
     no_such: dict | None = None  # a reference such as "bukhari 99999" to a number the book does not have
     respelt: dict[str, str] = field(default_factory=dict)  # words read in another spelling: qurayza -> quraiza
@@ -124,6 +130,28 @@ class Result:
     absent: list[str] = field(default_factory=list)  # words of the question that no narration uses
     topic: bool = False  # nothing but one topic was asked for
     books: list[dict] = field(default_factory=list)  # whole books on the topic, when the question is just a topic
+
+
+class Urdu:
+    """The narrations in Urdu, as people translated them."""
+
+    def __init__(self) -> None:
+        self.vec = np.load(store.BUILD / "vec_urdu.npy").astype(np.float32)
+        ids = np.load(store.BUILD / "vec_urdu_ids.npy")
+        self.starts = np.flatnonzero(np.r_[True, ids[1:] != ids[:-1]])
+        self.ends, self.ids = np.r_[self.starts[1:], len(ids)], ids[self.starts]
+        self.row = {int(i): k for k, i in enumerate(self.ids)}
+
+    def passage(self, i: int, part: int) -> str:
+        ps = passages(store.db().execute("SELECT search FROM ux.urdu WHERE hadith_id=?", (i,)).fetchone()[0])
+        return ps[min(part, len(ps) - 1)]
+
+    @staticmethod
+    def words(q: str, k: int = 500) -> dict[int, float]:
+        if not (terms := ur_query_terms(q)):
+            return {}
+        sql = "SELECT rowid, -bm25(ur_fts) s FROM ux.ur_fts WHERE ur_fts MATCH ? ORDER BY s DESC LIMIT ?"
+        return {r[0]: r[1] for r in store.db().execute(sql, (" OR ".join(f'"{t}"' for t in terms), k))}
 
 
 class Engine:
@@ -144,6 +172,8 @@ class Engine:
             mcross = pool.submit(Reranker, "mminilm-l12", threads=8)
             self.en, self.multi, self.cross, self.mcross = en.result(), multi.result(), cross.result(), mcross.result()
         self.fatwas = fatwas.Finder() if fatwas.ready() else None
+        self.urdu = Urdu() if (b / "urdu.db").exists() and (b / "vec_urdu.npy").exists() else None
+        self.malay: malay.Malay | None = None  # read when the first question in Malay comes in
         self.used: dict[str, int] = {}
         self.asked = Asked(self.en, self.multi, self.gloss)
         self.lock = threading.Lock()  # one question at a time keeps every core on it
@@ -317,7 +347,39 @@ class Engine:
         """The k closest narrations, given how close each one's best passage is."""
         return {int(self.doc_ids[j]): float(closeness[j]) for j in np.argpartition(-closeness, k)[:k]}
 
-    def features(self, q: str) -> tuple[list[int], np.ndarray, dict]:
+    def _in_urdu(self, q: str) -> tuple[list[int], np.ndarray, dict]:
+        """The same seven numbers for a question in Urdu, taken from the narrations in Urdu.
+        Where one has no Urdu, its English stands in, through the model that knows both."""
+        u = self.urdu
+        ask_m = self.multi.queries([q])[0]
+        ask = self.en.queries([q])[0]
+        sims, sims_m = u.vec @ ask_m, self.vec_m @ ask_m
+        near_u, near_m = np.maximum.reduceat(sims, u.starts), np.maximum.reduceat(sims_m, self.starts)
+        dense = {int(u.ids[j]): float(near_u[j]) for j in np.argpartition(-near_u, 600)[:600]}
+        words, g = u.words(q), self.mean @ ask_m
+        meaning: dict[int, float] = {}
+        for j in np.argpartition(-np.where(self.core_groups, g, -1), 160)[:160]:
+            for i in self.by_group.get(int(self.mean_ids[j]), ()):
+                meaning[i] = float(g[j])
+        lists = [(1.0, dense), (0.8, self._best(near_m)), (0.8, words), (0.3, meaning)]
+        ranks = [(w, self._ranks(d)) for w, d in lists]
+        rrf = {i: sum(w / (50 + r.get(i, 900)) for w, r in ranks) for i in set().union(*(d for _, d in lists))}
+        ids = sorted(rrf, key=lambda i: (-rrf[i], i))[:SHELF]
+        where, texts, top_w = {}, [], max(words.values(), default=1.0) or 1.0
+        x = np.full((len(ids), 7), np.nan, np.float32)
+        for k, i in enumerate(ids):
+            row, mine, group = self.row.get(i), u.row.get(i), self.meaning_row.get(int(self.group[i]))
+            if row is not None:
+                where[i] = int(np.argmax(sims_m[self.starts[row] : self.ends[row]]))
+            close_m = float(near_m[row]) if row is not None else 0.0
+            x[k, :6] = near_u[mine] if mine is not None else close_m, words.get(i, 0.0) / top_w, g[group] if group is not None else 0.0, rrf[i] * 50, float(mine is not None), close_m
+            if k < READ // 2 and (mine is not None or self.has_en[i]):
+                texts.append((k, u.passage(i, int(np.argmax(sims[u.starts[mine] : u.ends[mine]]))) if mine is not None else self._passage(i, where.get(i, 0))))
+        if texts:
+            x[[k for k, _ in texts], 6] = self.mcross.score(q, [t for _, t in texts])
+        return ids, x, {"g": g, "lang": "ur", "where": where, "ask": ask_m, "ask_m": ask_m}
+
+    def features(self, q: str, lang: str = "", urdu: bool | None = None) -> tuple[list[int], np.ndarray, dict]:
         """Candidate narrations with the numbers the relevance model uses:
 
         closeness to the English text by the English model, shared words, closeness
@@ -326,7 +388,9 @@ class Engine:
         last the score of the reading model, for those that were read.
         """
         q = glossary.from_urdu(q) or q
-        lang = self.language(q)
+        if self.urdu and (is_urdu(q) if urdu is None else urdu):
+            return self._in_urdu(q)
+        lang = lang or self.language(q)
         asked = ar_bare(q) if lang == "ar" else self.gloss(q)
         ask, ask_m = self.en.queries([asked])[0], self.multi.queries([asked])[0]
         sims, sims_m = self.vec @ ask, self.vec_m @ ask_m  # one number for each passage
@@ -469,24 +533,37 @@ class Engine:
 
     # --- the answer to one question ----------------------------------------
 
-    def search(self, q: str) -> Result:
+    def search(self, q: str, tongue: str = "") -> Result:
+        """`tongue`: the language the visitor chose: en, ar, ur, ms, or nothing."""
         q = clean_question(q)
-        key = q.lower()
+        key = f"{tongue}|{q.lower()}"
         with self.lock:
             if key in self.cache:
                 self.cache.move_to_end(key)
                 return self.cache[key]
-            res = self._search(q)
+            res = self._search(q, tongue)
             self.cache[key] = res
             if len(self.cache) > 100:
                 self.cache.popitem(last=False)
             return res
 
-    def _search(self, q: str) -> Result:
+    def chosen(self, q: str, tongue: str) -> str:
+        """en, ar, ur, ms or other: what was chosen, unless the letters typed are not those of that language."""
+        if is_arabic(q):
+            return "ur" if tongue == "ur" or is_urdu(q) else "ar" if tongue == "ar" else self.language(q)
+        return tongue if tongue in ("en", "ms") and en_fold(q).isascii() else self.language(q)
+
+    def _search(self, q: str, tongue: str = "") -> Result:
         exact, no_such = self.reference(q)
-        res = Result(q, self.language(q), exact=exact, no_such=no_such, read_as=q)
+        lang = self.chosen(q, tongue)
+        urdu_text = lang == "ur" and self.urdu is not None
+        res = Result(q, {"ur": "other", "ms": "other"}.get(lang, lang), exact=exact, no_such=no_such, read_as=q)
         if exact or no_such or not re.search(r"\w", q):
             return res
+        if lang == "ms" and malay.here():
+            self.malay = self.malay or malay.Malay()
+            if said := self.malay.english(q):
+                q, res.translated, res.lang = said, said, "en"
         if urdu := glossary.from_urdu(q):
             q, res.lang = urdu, "en"
         elif res.lang == "en" or q.isascii() and len(q.split()) <= 3:
@@ -502,7 +579,7 @@ class Engine:
             if cid := next((c for c, names in ALIASES.items() if re.fullmatch(names, named)), None):
                 res.only, q = cid, (m["about"] or m["topic"]).strip(" ?.!")
         res.read_as = q
-        ids, x, extra = self.features(q)
+        ids, x, extra = self.features(q, res.lang if tongue else "", urdu_text)
         if not ids:
             return res
         long = len(q.split()) >= LONG
@@ -519,6 +596,9 @@ class Engine:
         kind = "en" if res.lang == "en" else "other"
         like = [(float(np.interp(close, *ASKED[kind])), *rest) for close, *rest in self.asked.nearest(kind, extra["ask"])] if not outside else []
         like = [(v, slugs, listed) for v, slugs, listed in like if v > 0 and (kind == "other" or self.shares_a_word(q, listed, slugs))]
+        if res.translated and not outside:  # a common question is also known by the words that were typed, whatever the program made of them
+            near = self.asked.nearest("other", self.multi.queries([res.query])[0])
+            like = sorted([*like, *((v, *rest) for close, *rest in near if (v := float(np.interp(close, *ASKED["other"]))) > 0)], key=lambda x: -x[0])
         if topic and len(q.split()) >= 3 and like and like[0][0] >= CLEAR:
             topic = []  # "is adoption allowed" names one topic, but asks something about it
         for v, slugs, listed in like if not topic else ():
@@ -549,13 +629,13 @@ class Engine:
         res.absent, share = self.absent(q, res.lang, plain)
         if long and share < 1 / 3:
             res.absent = []  # a story mentions things in passing ("last weekend") that are not what it asks
-        res.sure = SURE_OTHER if res.lang != "en" else SURE_LONG if long else SURE
+        res.sure = SURE_UR if urdu_text else SURE_OTHER if res.lang != "en" else SURE_LONG if long else SURE
         sure = max(SURE_ABSENT if res.absent else 0.0, res.sure)
         res.confident = share < 1 / 3 and any(t["p"] >= sure for t in res.items) or bool(topic) and len(filed) >= 5
         res.confident = res.confident and not outside
         res.library = self._library(q, extra, 40)
         if self.fatwas and not outside and not res.only:
-            res.fatwas = self.fatwas.find(q, extra["ask"], extra["ask_m"], res.lang, self.closeness)
+            res.fatwas = self.fatwas.find(q, extra["ask"], extra["ask_m"], res.lang, self.closeness, urdu=lang == "ur" if tongue else None)
         return res
 
     def _library(self, q: str, extra: dict, k: int) -> list[dict]:

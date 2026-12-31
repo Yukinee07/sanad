@@ -20,7 +20,7 @@ OUT = ROOT / "deploy" / "out"
 PAGES = "https://sanad.yusufyunus.com"
 NARRATIONS = ("emadjumaah/hadith-kg", "8ae7e3d5be284a6b32a989cd41866343fc19501c")  # the same file as in pipeline/fetch.py
 LINKS_ONLY = "deoband,daralifta,seekers"  # bodies that have not agreed yet: titles and links, no texts
-NEEDED = ["core.db", "library.db", "search.db", "fatwa.db", "asked_*.npy", "vec_english*.npy", "vec_explained*.npy", "vec_meanings*.npy", "vec_fatwa.npy", "vec_titles.npy", "vec_fatwa_m.npy"]
+NEEDED = ["core.db", "library.db", "search.db", "fatwa.db", "asked_*.npy", "vec_english*.npy", "vec_explained*.npy", "vec_meanings*.npy", "vec_fatwa.npy", "vec_titles.npy", "vec_fatwa_m.npy", "urdu.db", "vec_urdu*.npy"]
 
 api = HfApi()
 me = api.whoami()["name"]
@@ -37,6 +37,7 @@ def texts() -> None:
     api.create_repo(TEXTS, repo_type="dataset", private=True, exist_ok=True)
     assert api.dataset_info(TEXTS).private, "the store of the texts has to be private"
     api.upload_folder(repo_id=TEXTS, repo_type="dataset", folder_path=ROOT / "data" / "build", path_in_repo="build", allow_patterns=NEEDED, ignore_patterns=["*_keys.npy"], delete_patterns=["*"])
+    api.upload_folder(repo_id=TEXTS, repo_type="dataset", folder_path=ROOT / "data" / "models" / "malay", path_in_repo="models/malay")  # reads questions in Malay
 
 
 def engine() -> None:

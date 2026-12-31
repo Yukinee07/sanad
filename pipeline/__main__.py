@@ -15,7 +15,9 @@ STEPS = [
     ("Index the Arabic library", ["pipeline.build_library"]),
     ("Index the collections and place explanations", ["pipeline.build_search"]),
     ("Read the fatwas, and find where they quote a hadith", ["pipeline.build_fatwas"]),
+    ("Match the Urdu translations to the entries", ["pipeline.urdu"]),
     ("Turn the texts into vectors (the long step: about three hours on a laptop CPU the first time)", ["pipeline.embed_corpus"]),
+    ("Take out the Urdu translations that do not fit their entry", ["pipeline.urdu", "check"]),
     ("Tie each quotation in a fatwa to its narration", ["pipeline.link"]),
 ]
 

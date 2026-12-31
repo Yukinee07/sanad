@@ -17,6 +17,8 @@ export type TreeNode = Person & { depth: number; rawi: number };
 export type TreeData = { nodes: TreeNode[]; edges: { from: number | string; to: number | string; n: number }[]; chains: number };
 export type Routes = TreeData & { all: number; total: number; shown: number; pivot: number | string | null; companions: (Person & { routes: number })[] };
 
+/** A translation made by a person. `of`: where the text stands, when it is that of the narration an anthology quotes. */
+export type InUrdu = { text: string; of: string | null };
 export type Card = {
   slug: string;
   label: string;
@@ -27,6 +29,7 @@ export type Card = {
   narrator: string;
   en: string;
   ar: string;
+  ur: InUrdu | null;
   tier: number;
   grade: string;
   basis: string;
@@ -64,6 +67,7 @@ export type Quote = Pick<Card, "slug" | "label" | "tier" | "grade" | "from" | "f
   before: boolean;
   after: boolean;
   ar: string | null; // the narration in Arabic without its chain, for a question asked in Arabic
+  ur: InUrdu | null;
 };
 export type TierBlock = { tier: number; key: string; name: string; gloss: string; count: number; items: Card[] };
 export type Place = { slug: string; label: string; tier: number; grade: string };
@@ -105,6 +109,7 @@ export type Fatwas = { lang: "en" | "ur"; count: number; items: FatwaCard[] };
 export type SearchResult = {
   query: string;
   lang: "en" | "ar" | "other";
+  translated: string; // a question in Malay, as a program put it into English
   total: number;
   confident: boolean;
   absent: string[]; // words of the question that no narration uses

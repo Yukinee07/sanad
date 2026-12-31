@@ -1,12 +1,13 @@
 import { Link } from "wouter";
 import { useApi, type Collection, type Hadith, type Stats } from "../api";
 import { Trouble, Waiting, num, personName, plural } from "../parts/bits";
-import { script } from "../parts/Fatwa";
 import { SearchBox } from "../parts/SearchBox";
+import { useTongue } from "../parts/tongue";
 import { EXAMPLES } from "../site";
 
 export function Home() {
   const { data, error, retry } = useApi<{ collections: Collection[]; stats: Stats }>("/api/collections");
+  const tongue = useTongue() ?? "en";
   const first = useApi<Hadith>("/api/hadith/bukhari:1").data;
   const chain = first?.tree ? [...first.tree.nodes].sort((a, b) => a.depth - b.depth) : [];
   return (
@@ -19,9 +20,9 @@ export function Home() {
           </p>
           <SearchBox big focus />
           <ul className="examples" aria-label="Examples to try">
-            {EXAMPLES.map((e) => (
+            {EXAMPLES[tongue].map((e) => (
               <li key={e}>
-                <Link href={`/search?q=${encodeURIComponent(e)}`} {...(/[ٹڈڑںےہ]/.test(e) ? script("ur") : {})}>
+                <Link href={`/search?q=${encodeURIComponent(e)}&lang=${tongue}`} dir="auto" lang={/[a-z]/i.test(e) && tongue !== "ms" ? "en" : tongue} className={tongue === "ur" && !/[a-z]/i.test(e) ? "ur" : undefined}>
                   {e}
                 </Link>
               </li>

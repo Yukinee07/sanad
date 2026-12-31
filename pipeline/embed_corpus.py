@@ -14,6 +14,7 @@ is interrupted goes on where it stopped.
   cited     what the fatwas quote, with Arctic, to find which narration it is
   fatwa     the title and the question of every fatwa in English, with Arctic
   titles    the title alone, which says in a line what a long question comes to
+  urdu      the Urdu translations, with BGE-M3, for questions in Urdu
   fatwa_m   the title of every fatwa with BGE-M3, for the ones in Urdu and for
             questions in other languages
 """
@@ -98,8 +99,15 @@ def titles_m(path: Path = BUILD / "fatwa.db"):
         yield i, q if q.startswith(title.removesuffix(" …")) else f"{title}\n{q}".strip()
 
 
+def urdu(path: Path = BUILD / "urdu.db"):
+    c = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+    for i, t in c.execute("SELECT hadith_id, search FROM urdu ORDER BY hadith_id"):
+        for p in passages(t):
+            yield i, p
+
+
 JOBS = {"explained": (explained, "arctic-m-v2", 384), "meanings": (meanings, "bge-m3", 256), "english": (english, "arctic-m-v2", 384), "english_m": (english, "bge-m3", 256),
-        "cited": (cited, "arctic-m-v2", 192), "fatwa": (fatwa, "arctic-m-v2", 160), "titles": (titles, "arctic-m-v2", 96), "fatwa_m": (titles_m, "bge-m3", 96)}
+        "cited": (cited, "arctic-m-v2", 192), "fatwa": (fatwa, "arctic-m-v2", 160), "titles": (titles, "arctic-m-v2", 96), "fatwa_m": (titles_m, "bge-m3", 96), "urdu": (urdu, "bge-m3", 256)}
 
 
 def prints(job: str, texts: list[str]) -> np.ndarray:

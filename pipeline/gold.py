@@ -69,3 +69,16 @@ def load(split: str | None = None) -> list[dict]:
             got[k + "_sets"] = sets
         out.append({**q, **got, "dev": dev})
     return out
+
+
+def chosen(split: str) -> list[dict]:
+    """Questions in Urdu, Malay and Manglish, asked with that language chosen. `split`: "tune",
+    which the Urdu weights and the Malay word list were made with, or "held", asked once at the end."""
+    labelled = {q["id"]: q for q in [*load(), *load("fresh")]}
+    out = []
+    for name in ("urdu", "malay"):
+        for line in FILE.with_name(f"{name}.jsonl").read_text(encoding="utf-8").splitlines():
+            q = json.loads(line)
+            if q["set"] == split:
+                out.append({**labelled[q["of"]], **q, "tongue": "ur" if name == "urdu" else "ms"})
+    return out

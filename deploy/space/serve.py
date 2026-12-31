@@ -15,7 +15,7 @@ from spaces.zero.middleware import ZeroGPUMiddleware  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 # The stores are attached over the network. Searching needs the files on the disk here.
-STORES = ((Path("/texts/build"), "*", HERE / "data" / "build"), (Path("/narrations"), "hadith-kg.db", HERE / "data" / "raw" / "hadith-kg"))
+STORES = ((Path("/texts/build"), "*", HERE / "data" / "build"), (Path("/texts/models/malay"), "*", HERE / "data" / "models" / "malay"), (Path("/narrations"), "hadith-kg.db", HERE / "data" / "raw" / "hadith-kg"))
 
 began = time.time()
 jobs = []

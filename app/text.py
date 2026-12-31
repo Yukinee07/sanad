@@ -118,6 +118,17 @@ def ur_index_text(s: str) -> str:
     return _NOT_UR.sub(" ", _AR_MARKS.sub("", unicodedata.normalize("NFC", s or "")).translate(_UR_INDEX)).strip()
 
 
+_UR_STOP: frozenset[str] = frozenset(ur_index_text(
+    "کا کی کے کو سے میں پر نے ہے ہیں تھا تھی تھے ہو ہوں ہوا ہوئی گیا گئی گئے کر کرے کریں کرنا کرنے کرتا کرتی کرتے کیا کیسے کیسا کیسی کون کس کسی کوئی کب کہاں کیوں کتنا کتنے یہ وہ اس ان جو جس جن تو بھی ہی اور یا کہ "
+    "اگر مگر لیکن تک ساتھ لیے لئے والا والے والی میرا میری میرے مجھے مجھ ہم ہمیں آپ اپنا اپنی اپنے ایک نہیں نہ مت رہا رہی رہے دیا دی دے دیں سکتا سکتی سکتے جائے جاتا جاتی جاتے ہوتا ہوتی ہوتے جائز اسلام حکم نبی رسول "
+    "پتہ معلوم بہت کچھ اب پہلے بعد وقت").split())
+
+
+def ur_query_terms(q: str) -> list[str]:
+    """The words of a question in Urdu that say what it is about."""
+    return [w for w in dict.fromkeys(ur_index_text(q).split()) if w not in _UR_STOP and len(w) > 1]
+
+
 def ar_places(s: str) -> list[tuple[int, int, str]]:
     """(start, end, word) for the words that ar_compare_tokens gives, so that what is
     found in them can be shown in the text. Urdu's letters are read as well."""

@@ -49,6 +49,11 @@ for f in "islamqainfoen islamweb_en daralifta seekersguidance darulifta_deoband 
 FILES["quran/simple-clean.txt"] = "https://tanzil.net/pub/download/index.php?quranType=simple-clean&outType=txt-2&agree=true"
 for b in ("abudawud", "tirmidhi", "nasai", "ibnmajah", "malik"):
     FILES[f"hadith-api/editions/ara-{b}.json"] = f"{FAWAZ}/editions/ara-{b}.min.json"
+# The Urdu translations, and the Arabic beside them by which they are matched to our entries.
+for b in ("bukhari", "muslim"):
+    FILES[f"hadith-api/editions/ara-{b}.json"] = f"{FAWAZ}/editions/ara-{b}.min.json"
+for b in ("bukhari", "muslim", "abudawud", "tirmidhi", "nasai", "ibnmajah", "malik"):
+    FILES[f"hadith-api/editions/urd-{b}.json"] = f"{FAWAZ}/editions/urd-{b}.min.json"
 
 
 def fetch(item) -> str:

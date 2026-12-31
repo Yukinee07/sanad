@@ -24,7 +24,7 @@ The site opens at http://localhost:8000. Loading takes about ten seconds and use
 
 ## What it does
 
-* Searches 51,421 entries from 17 collections by meaning and by wording. Questions can be in English, Arabic and many other languages.
+* Searches 51,421 entries from 17 collections by meaning and by wording. You choose Arabic, English, Urdu or Malay (Manglish too), and the search reads the question in that language. Seven of the books can be read in Urdu.
 * Orders results by authenticity: Sahih, Hasan, scholars differ, not graded, Da'if, very weak or fabricated.
 * Answers with exact quotations from the narrations. Short ones are quoted whole, and longer ones with the sentences around them.
 * Says so when nothing in the collections answers the question, and when the narration closest to the question is a weak or disputed one.
@@ -84,6 +84,12 @@ uv run python -m pipeline
 ```
 
 This downloads about 4.1 GB, the texts and the models. The first run takes four to five hours on a laptop, nearly all of it turning texts into vectors. Later runs only compute what changed and take a few minutes. Each step can also be run alone, for example `uv run python -m pipeline.build_core`. Stop the site first, because it keeps the databases open.
+
+The program that reads Malay is made once (about 1 GB to download, 0.5 GB to keep). Without it everything else works, and Malay is searched as it is typed:
+
+```
+uvx --from ctranslate2 --with torch --with transformers ct2-transformers-converter --model mesolitica/nanot5-base-malaysian-translation-v2.1 --output_dir data/models/malay --quantization float16 --copy_files tokenizer.json
+```
 
 Two files in `app/` are written by hand and can be extended: `known.py` (well-known sayings) and `asked.txt` (questions people often ask). `tests/test_data.py` checks every line of both.
 

@@ -148,6 +148,14 @@ export function Method() {
       <ul>
         <li>Translations and Arabic texts of the collections: published translations as gathered by sunnah.com, through the open datasets Hadith-JSON-Engine, hadith-api and open-hadith-data.</li>
         <li>
+          Urdu translations of seven books: the open dataset <a href="https://github.com/fawazahmed0/hadith-api">hadith-api</a>, which does not name the translators. Each was matched to its entry by the Arabic
+          beside it. They were made by people, not by a program.
+        </li>
+        <li>
+          Questions in Malay and Manglish are put into English by a program from Malaysia, <a href="https://huggingface.co/mesolitica/nanot5-base-malaysian-translation-v2.1">Mesolitica's translation model</a>. It
+          translates only the question, never a hadith or a fatwa, and the results page shows what it made of it.
+        </li>
+        <li>
           Arabic library, chains, narrators and critics: <a href="https://huggingface.co/datasets/emadjumaah/hadith-kg">al-Jami' Hadith Knowledge Graph</a> by Emad Jumaah, CC BY 4.0. Chains read
           from the text: <a href="https://github.com/larsbx/isnad-graph-lab">isnad-graph-lab</a>, CC BY 4.0.
         </li>

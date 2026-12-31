@@ -237,6 +237,14 @@ def graded_as(r) -> int:
     return r["id"] if own or not r["source_id"] else r["source_id"]
 
 
+def in_urdu(i: int, source: int | None) -> dict | None:
+    """The Urdu translation of an entry, or, for an anthology, of the narration it quotes."""
+    if not (store.BUILD / "urdu.db").exists():
+        return None
+    r = store.db().execute("SELECT u.text, h.label, h.id FROM ux.urdu u JOIN hadith h ON h.id=u.hadith_id WHERE u.hadith_id IN (?, ?) ORDER BY u.hadith_id<>? LIMIT 1", (i, source or i, i)).fetchone()
+    return {"text": r["text"], "of": r["label"] if r["id"] != i else None} if r else None
+
+
 def card(i: int) -> dict:
     """The short form used in lists."""
     c = store.db()
@@ -248,7 +256,7 @@ def card(i: int) -> dict:
               c.execute("SELECT * FROM grades WHERE hadith_id=? ORDER BY rowid", (graded_as(r),))]
     return {
         "slug": r["slug"], "label": r["label"], "coll": r["coll"], "coll_name": coll["name_en"], "book": book[0], "chapter": r["chapter_en"],
-        "narrator": r["narrator"], "en": r["text_en"], "ar": r["text_ar"], "tier": r["tier"], "grade": store.TIERS[r["tier"]][1],
+        "narrator": r["narrator"], "en": r["text_en"], "ar": r["text_ar"], "ur": in_urdu(i, r["source_id"]), "tier": r["tier"], "grade": store.TIERS[r["tier"]][1],
         "basis": r["basis"], "agree": bool(r["agree"]), "type": store.TYPES[r["type_no"]][0] if r["type_no"] is not None else None,
         "from": [{"id": p["id"], "name": p["name"], "ar": p["ar"]} for p in who[:3]],
         "from_text": None if who else teller(r["narrator"], r["text_en"]),  # named in the English, not matched to a person

@@ -39,8 +39,8 @@ def db() -> sqlite3.Connection:
     if con is None:
         con = sqlite3.connect(f"file:{(BUILD / 'core.db').as_posix()}?mode=ro", uri=True, check_same_thread=False)
         con.row_factory = sqlite3.Row
-        for name, path in (("lib", BUILD / "library.db"), ("sx", BUILD / "search.db"), ("kg", KG), ("fx", BUILD / "fatwa.db")):
-            if name != "fx" or path.exists():  # the site also runs without the fatwas
+        for name, path in (("lib", BUILD / "library.db"), ("sx", BUILD / "search.db"), ("kg", KG), ("fx", BUILD / "fatwa.db"), ("ux", BUILD / "urdu.db")):
+            if name not in ("fx", "ux") or path.exists():  # the site also runs without the fatwas and the Urdu
                 con.execute(f"ATTACH 'file:{path.as_posix()}?mode=ro' AS {name}")
         con.execute("PRAGMA cache_size=-16000")
         _local.con = con

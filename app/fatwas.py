@@ -300,10 +300,10 @@ class Finder:
         pool = np.sort(np.argpartition(-s, k)[:k] if len(s) > k else np.arange(len(s))) + a
         return dict(zip(pool.tolist(), (self.full[pool].astype(np.float32) @ ask_m).tolist()))
 
-    def find(self, q: str, ask: np.ndarray, ask_m: np.ndarray, lang: str, read, most: int = 60) -> dict[str, list[tuple[int, float]]]:
+    def find(self, q: str, ask: np.ndarray, ask_m: np.ndarray, lang: str, read, most: int = 60, urdu: bool | None = None) -> dict[str, list[tuple[int, float]]]:
         """By language, (fatwa, how close) for the fatwas that answer much the same question, the
         closest first. The language of the question comes first."""
-        urdu = is_urdu(q)
+        urdu = is_urdu(q) if urdu is None else urdu
         asked = "ur" if urdu else "en" if lang == "en" else "other"
         named = glossary.subjects(q)  # what it is about, in the words of the other language
         in_en, in_ur = (named, set()) if is_arabic(q) else (set(), named)

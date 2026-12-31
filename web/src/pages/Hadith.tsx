@@ -5,12 +5,15 @@ import { Arabic, Grade, Linked, Teller, Trouble, Waiting, gradedBy, num, personN
 import { FatwaItem, TONGUE } from "../parts/Fatwa";
 import { Fold } from "../parts/Item";
 import { useMore } from "../parts/more";
+import { Urdu, useTongue } from "../parts/tongue";
 import { Tree } from "../parts/Tree";
 
 export function Hadith({ slug }: { slug: string }) {
   const { data: h, error, retry } = useApi<H>(`/api/hadith/${encodeURIComponent(slug)}`);
+  const tongue = useTongue();
   if (error) return <Trouble error={error} retry={retry} />;
   if (!h) return <Waiting what="Opening the narration" />;
+  const urdu = tongue === "ur";
   const long = h.en.length > 2600 || h.ar.length > 2600;
   const fold = (x: React.ReactNode, lines: number) => (long ? <Fold lines={lines}>{x}</Fold> : x);
   return (
@@ -45,7 +48,20 @@ export function Hadith({ slug }: { slug: string }) {
 
       <div className="texts">
         <div className="reading">
-          {h.en ? (
+          {urdu && h.ur ? (
+            <>
+              {h.ur.text.length > 2600 ? (
+                <Fold lines={24}>
+                  <Urdu>{h.ur.text}</Urdu>
+                </Fold>
+              ) : (
+                <Urdu>{h.ur.text}</Urdu>
+              )}
+              <p className="small soft">
+                {h.ur.of && `This is the translation of ${h.ur.of}, which this entry quotes. `}The Urdu was translated by a person, not by a program. Our source does not say by whom.
+              </p>
+            </>
+          ) : h.en ? (
             <>
               {fold(
                 <p className="en">
@@ -74,6 +90,7 @@ export function Hadith({ slug }: { slug: string }) {
           ) : (
             <p className="soft">There is no English translation of this narration in our sources.</p>
           )}
+          {!h.ur && urdu && h.en && <p className="small soft">There is no Urdu translation of this one in our sources, so it is shown in English.</p>}
         </div>
         <div className="reading arabic">
           {fold(

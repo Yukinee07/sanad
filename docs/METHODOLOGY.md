@@ -149,6 +149,26 @@ How much of this is the search's own doing? `uv run python -m tests.baselines` a
 
 No hadith scholar has reviewed the labels or the lists.
 
+
+### The language of the question
+
+A visitor chooses Arabic, English, Urdu or Malay before searching. Letters that cannot belong to the chosen language overrule the choice.
+
+**Urdu.** Seven books have an Urdu translation in the open dataset hadith-api. It was made by people; the dataset does not say who. Each text was tied to our entry through the Arabic beside it (33,147 entries), and then checked by meaning against our English: 354 that were far from it, or closer to a neighbouring entry, were taken out. One of them really was the translation of another hadith (Tirmidhi 1906). Of 27 read by hand just inside that line, all were right. 32,793 entries have an Urdu text. A question in Urdu is compared with these texts by meaning and by words, and the reading model reads them. Entries without Urdu are compared through their English.
+
+**Malay and Manglish.** A translation model made in Malaysia (mesolitica/nanot5-base-malaysian-translation-v2.1) puts the question into English, helped by a short list of religious words, and the English search does the rest. The list of common questions is also searched with the words that were typed. Only the question is translated. What the program made of it is shown above the results.
+
+The wanted narration came first / in the first three:
+
+| Questions | before | now |
+| --- | --- | --- |
+| Urdu, 37 used for tuning | 76% / 86% | 86% / 95% |
+| Urdu, 30 held back, asked once | 43% / 57% | 57% / 77% |
+| Malay, 12 held back, asked once | 100% / 100% | 75% / 92% |
+| Manglish, 8 held back, asked once | 25% / 38% | 38% / 75% |
+
+The Malay row showed that translating alone loses something, so the search with the typed words was added afterwards. Compared again on the core of the search with all the questions, those held back included: Malay 27 of 33 first (24 with the typed words alone), Manglish 19 of 26 (14). Those numbers are no longer blind. The questions are in `tests/gold/urdu.jsonl` and `tests/gold/malay.jsonl`. They are few, and were written by the program's author, so they show a direction more than an exact rate.
+
 ## Fatwas
 
 A fatwa is an opinion, so it is kept apart from the narrations: in its own section, outlined and not filled, without a grading, and with one answer from each body before a second from any. Whether two bodies disagree is for the reader to see. The site does not say so by itself, because a program could get that wrong.
@@ -245,4 +265,4 @@ The hadith that the nearest fatwas cite were tried as a help for long, personal 
 * Deciding that two reports are the same narration is a judgement about wording. Close cases can fall on either side.
 * Names in Latin letters were produced by rule from vowelled Arabic. About 5% of narrators, all rarely met, have only their Arabic name.
 * The summary of a narrator's standing is the library's. Their own page lists what individual critics said.
-* Questions in languages other than English are understood less well.
+* Questions in languages other than English are understood less well. Urdu, Malay and Manglish have a path of their own (see "The language of the question").

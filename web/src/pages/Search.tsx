@@ -8,10 +8,14 @@ import { Arabic, Grade, KIND, Teller, Trouble, Waiting, num, opening, plural } f
 import { FatwaItem, TONGUE } from "../parts/Fatwa";
 import { Fold, Item, LibraryItem } from "../parts/Item";
 import { useMore } from "../parts/more";
+import { Urdu, useTongue, type Tongue } from "../parts/tongue";
 
 const TERM = /^\W*(what|meaning|define|definition)\b.*\b(sahih|hasan|da.?if|isnad|sanad|matn|mawquf|marfu.?|mawdu.?|mutawatir|gharib|mursal|qudsi|hadiths?)\b/i;
 /** Someone who asks about this may be asking about themselves. */
 const AT_RISK = /suicid|kill(ing)? (my|him|her|your|one)self|end(ing)? my (own )?life|(want|wish|feel like) (to die|dying|i (was|were) dead)|انتحار|المنتحر|أن أموت|خودکشی|intihar|bunuh diri/i;
+
+/** The question and its language, as the engine takes them. */
+const asks = (q: string, tongue: Tongue | null) => `q=${encodeURIComponent(q)}${tongue ? `&tongue=${tongue}` : ""}`;
 
 export function Search() {
   const params = new URLSearchParams(useSearch());
@@ -19,17 +23,18 @@ export function Search() {
   const q = params.get("q")?.trim() ?? "";
   const coll = params.get("coll") ?? "";
   const prophetic = params.get("prophetic") === "1";
-  const [asked, setAsked] = useState(() => localStorage.getItem("arabic")); // "1", "0", or nothing chosen yet
-  const key = `q=${encodeURIComponent(q)}${coll ? `&coll=${encodeURIComponent(coll)}` : ""}${prophetic ? "&prophetic=true" : ""}`;
+  const [asked, setAsked] = useState<string | null>(null); // "1", "0", or as the language has it
+  const tongue = useTongue();
+  const key = `${asks(q, tongue)}${coll ? `&coll=${encodeURIComponent(coll)}` : ""}${prophetic ? "&prophetic=true" : ""}`;
   const now = useApi<SearchResult>(q ? `/api/search?${key}` : null);
   const { error, retry } = now;
   // while a filter is applied to the same question, what was there stays until the new list is in
-  const last = useRef<{ q: string; data: SearchResult } | null>(null);
-  if (now.data) last.current = { q, data: now.data };
-  const data = now.data ?? (last.current?.q === q ? last.current.data : undefined);
+  const last = useRef<{ q: string; tongue: Tongue | null; data: SearchResult } | null>(null);
+  if (now.data) last.current = { q, tongue, data: now.data };
+  const data = now.data ?? (last.current?.q === q && last.current.tongue === tongue ? last.current.data : undefined);
   const loading = now.loading && !data;
   const colls = useApi<{ collections: Collection[] }>("/api/collections").data?.collections ?? [];
-  const arabic = asked === null ? data?.lang === "ar" : asked === "1"; // someone who asks in Arabic reads Arabic
+  const arabic = asked === null ? tongue === "ar" || (!tongue && data?.lang === "ar") : asked === "1"; // someone who asks in Arabic reads Arabic
   const change = (set: Record<string, string>) => {
     const p = new URLSearchParams(params);
     for (const [name, value] of Object.entries(set)) {
@@ -62,6 +67,12 @@ export function Search() {
               <strong>{read}</strong> for “{typed}”
             </span>
           ))}, which is how it is spelt in the translations.
+        </p>
+      )}
+      {data?.translated && (
+        <p className="note">
+          A program read your question in English as <strong>“{data.translated}”</strong> and searched for that. If it says something else than you meant, ask it in other words. The hadith and fatwas are not
+          translated by a program: they are shown in English, because our sources have none in Malay.
         </p>
       )}
       {data?.only && (
@@ -137,7 +148,6 @@ export function Search() {
                 checked={arabic}
                 onChange={(e) => {
                   const v = e.target.checked ? "1" : "0";
-                  localStorage.setItem("arabic", v);
                   setAsked(v);
                 }}
               />
@@ -198,6 +208,7 @@ function Doubtful({ card, arabic }: { card: Card; arabic: boolean }) {
 }
 
 function Answer({ data }: { data: SearchResult }) {
+  const urdu = useTongue() === "ur";
   if (!data.answer.length) {
     if (data.closest_weak) return null;
     if (data.absent.length)
@@ -238,7 +249,13 @@ function Answer({ data }: { data: SearchResult }) {
       <ul>
         {data.answer.map((a) => (
           <li key={a.slug}>
-            {a.ar ? (
+            {urdu && a.ur ? (
+              <blockquote>
+                <Fold lines={6}>
+                  <Urdu>{a.ur.text}</Urdu>
+                </Fold>
+              </blockquote>
+            ) : a.ar ? (
               <blockquote>
                 <Fold lines={6}>
                   <Arabic>{a.ar}</Arabic>
@@ -258,7 +275,7 @@ function Answer({ data }: { data: SearchResult }) {
                 from <Teller card={a} />
               </span>
               {a.type && KIND[a.type] && <span className="soft">{KIND[a.type]}</span>}
-              {!a.ar && (a.before || a.after) && <span className="soft">part of a longer narration</span>}
+              {!a.ar && !(urdu && a.ur) && (a.before || a.after) && <span className="soft">part of a longer narration</span>}
             </p>
           </li>
         ))}
@@ -320,10 +337,11 @@ function Answers({ q, part: { lang, count, items } }: { q: string; part: Fatwas 
 }
 
 function Every({ q, lang, count }: { q: string; lang: Fatwas["lang"]; count: number }) {
-  const from = `/api/search/fatwas?q=${encodeURIComponent(q)}&lang=${lang}&limit=12&offset=`;
+  const tongue = useTongue();
+  const from = `/api/search/fatwas?${asks(q, tongue)}&lang=${lang}&limit=12&offset=`;
   const load = (n: number) => get<{ items: FatwaCard[] }>(from + n);
   const first = useApi<{ items: FatwaCard[] }>(`${from}0`);
-  const { items, list, button } = useMore<FatwaCard>(`every fatwa ${lang} ${q}`, count, first.data?.items ?? [], load);
+  const { items, list, button } = useMore<FatwaCard>(`every fatwa ${lang} ${tongue} ${q}`, count, first.data?.items ?? [], load);
   if (first.error) return <Trouble error={first.error} retry={first.retry} inline />;
   if (!first.data) return <Waiting what="Collecting the fatwas" />;
   return (
@@ -366,6 +384,7 @@ function Books({ books }: { books: SearchResult["books"] }) {
 }
 
 function Summary({ q }: { q: string }) {
+  const tongue = useTongue();
   const [state, setState] = useState<SummaryResult | "busy" | null>(null);
   if (state === "busy") return <Waiting what="Claude is reading the narrations found" />;
   if (!state)
@@ -374,7 +393,7 @@ function Summary({ q }: { q: string }) {
         className="btn quiet"
         onClick={() => {
           setState("busy");
-          get<SummaryResult>(`/api/summary?q=${encodeURIComponent(q)}`, { method: "POST" }).then(setState, (e: Error) => setState({ ok: false, error: e.message }));
+          get<SummaryResult>(`/api/summary?${asks(q, tongue)}`, { method: "POST" }).then(setState, (e: Error) => setState({ ok: false, error: e.message }));
         }}
       >
         Summarise with Claude
@@ -429,8 +448,9 @@ function Tier({ block, query, arabic }: { block: TierBlock; query: string; arabi
 }
 
 function Library({ data, q }: { data: SearchResult; q: string }) {
+  const tongue = useTongue();
   const [open, setOpen] = useKept(`library ${q}`, false);
-  const { items, list, button } = useMore<LibraryCard>(`more library ${q}`, data.library.count, data.library.items, (n) => get(`/api/search/library?q=${encodeURIComponent(q)}&offset=${n}`));
+  const { items, list, button } = useMore<LibraryCard>(`more library ${tongue} ${q}`, data.library.count, data.library.items, (n) => get(`/api/search/library?${asks(q, tongue)}&offset=${n}`));
   const n = data.library.count;
   return (
     <details className="library" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>

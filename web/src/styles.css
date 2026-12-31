@@ -1664,3 +1664,95 @@ h1.ur {
     overflow: visible;
   }
 }
+/* the language in which the hadith are read */
+.told.ur {
+  font-size: 1.04rem;
+  line-height: 2.35;
+}
+.told.ur + .soft {
+  margin-top: 0.75rem;
+}
+.reading .told.ur {
+  font-size: 1.12rem;
+  line-height: 2.5;
+}
+.tongues {
+  display: inline-flex;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--sheet);
+  overflow: hidden;
+}
+.tongues button {
+  border: 0;
+  border-inline-start: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font-weight: 500;
+  min-height: 2.5rem;
+  padding: 0.2rem 0.9rem;
+  cursor: pointer;
+}
+.tongues button:first-of-type {
+  border-inline-start: 0;
+}
+.tongues button:hover {
+  background: var(--lapis-wash);
+}
+.tongues button:focus-visible {
+  outline: 2px solid var(--lapis);
+  outline-offset: -3px;
+}
+.tongues button[lang="ar"] {
+  font-family: var(--arabic);
+  font-size: 1.1rem;
+}
+.tongues button[lang="ur"] {
+  font-family: "Noto Nastaliq Urdu", var(--arabic);
+  font-size: 0.85rem;
+  line-height: 1.7;
+}
+.tongues button[aria-pressed="true"] {
+  background: var(--lapis);
+  color: var(--sheet);
+}
+.tongues.missing {
+  border-color: var(--lapis);
+  box-shadow: 0 0 0 2px var(--lapis);
+}
+.asking {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+.asking .search {
+  width: 100%;
+}
+.asking.big {
+  gap: 0.75rem;
+}
+.top .asking {
+  flex: 1 1 18rem;
+  max-width: 38rem;
+}
+.top .tongues button {
+  min-height: 2rem;
+  padding: 0.1rem 0.75rem;
+}
+@media (max-width: 36rem) {
+  .top .asking {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .tongues {
+    display: flex;
+    width: 100%;
+  }
+  .tongues button {
+    flex: 1 1 auto;
+    min-height: 2.75rem;
+    padding-inline: 0.4rem;
+  }
+}

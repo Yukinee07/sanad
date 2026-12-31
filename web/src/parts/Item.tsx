@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import type { Card, LibraryCard } from "../api";
+import { Urdu, useTongue } from "./tongue";
 import { Arabic, Grade, KIND, Teller, gradedBy, listed, opening } from "./bits";
 
 /** Long narrations are folded, and unfold in place. `short` stands in while folded. */
@@ -44,6 +45,8 @@ export function useOpen(href: string) {
 
 export function Item({ card, arabic = false }: { card: Card; arabic?: boolean }) {
   const href = `/hadith/${card.slug}`;
+  const tongue = useTongue();
+  const urdu = tongue === "ur";
   return (
     <article className="item" onClick={useOpen(href)}>
       <p className="from">
@@ -52,7 +55,11 @@ export function Item({ card, arabic = false }: { card: Card; arabic?: boolean })
         </span>
         {card.type && KIND[card.type] && <span className="kind">{KIND[card.type]}</span>}
       </p>
-      {card.en ? (
+      {urdu && card.ur ? (
+        <Fold lines={6}>
+          <Urdu>{card.ur.text}</Urdu>
+        </Fold>
+      ) : card.en ? (
         <Fold lines={6} short={card.focus ? <p className="en">… {card.en.slice(card.focus)}</p> : undefined}>
           <p className="en">
             {opening(card, card.en)}
@@ -62,7 +69,8 @@ export function Item({ card, arabic = false }: { card: Card; arabic?: boolean })
       ) : (
         !arabic && <p className="soft small">Arabic only. There is no English translation of this one in our sources.</p>
       )}
-      {(arabic || !card.en) && (
+      {urdu && !card.ur && card.en && <p className="soft small">There is no Urdu translation of this one in our sources.</p>}
+      {(arabic || !(card.en || (urdu && card.ur))) && (
         <Fold lines={5}>
           <Arabic>{card.ar}</Arabic>
         </Fold>
