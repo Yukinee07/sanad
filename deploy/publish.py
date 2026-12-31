@@ -66,9 +66,12 @@ def branch() -> None:
     here = {k: git("config", k, at=ROOT) for k in ("user.name", "user.email", "remote.origin.url")}
     shutil.rmtree(OUT / "pages" / ".git", ignore_errors=True)
     git("init", "-q", "-b", "pages")
+    # Each release follows the one before it: the web host can only pull what continues its own copy.
+    git("fetch", "-q", "--depth=1", here["remote.origin.url"], "pages")
+    git("reset", "-q", "--soft", "FETCH_HEAD")
     git("add", "-A")
-    git("-c", f"user.name={here['user.name']}", "-c", f"user.email={here['user.email']}", "commit", "-q", "-m", f"The built pages of {git('rev-parse', '--short', 'HEAD', at=ROOT)}")
-    git("push", "-q", "-f", here["remote.origin.url"], "pages")
+    git("-c", f"user.name={here['user.name']}", "-c", f"user.email={here['user.email']}", "commit", "-q", "--allow-empty", "-m", f"The built pages of {git('rev-parse', '--short', 'HEAD', at=ROOT)}")
+    git("push", "-q", here["remote.origin.url"], "pages")
     print("sent to the branch pages")
 
 
