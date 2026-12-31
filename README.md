@@ -1,5 +1,7 @@
 # Sanad: search the hadith
 
+**Use it at [sanad.yusufyunus.com](https://sanad.yusufyunus.com).**
+
 Ask a question in plain words and read what the hadith say, the most authentic first. Every narration shows who graded it, who it came from, and the chain of people who passed it on. Beside them stand 177,590 fatwas from six bodies, tied to the hadith they cite.
 
 ## Run it
