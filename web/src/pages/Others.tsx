@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useApi, type BookPage, type Collection, type LibraryHadith, type Narrator as N, type Person, type Stats } from "../api";
+import { ENGLISH, ref, rtl, said as say, stop, t, tx } from "../lang";
 import { Arabic, Grade, Linked, Trouble, Waiting, num, personName, plural, year } from "../parts/bits";
 import { Item } from "../parts/Item";
 import { Legend, Tree } from "../parts/Tree";
@@ -10,39 +11,41 @@ export function Narrator({ id }: { id: string }) {
   const { data: n, error, retry } = useApi<N>(`/api/narrator/${id}`);
   const [allSaid, setAllSaid] = useState(false);
   if (error) return <Trouble error={error} retry={retry} />;
-  if (!n) return <Waiting what="Opening the narrator" />;
+  if (!n) return <Waiting what={t("Opening the narrator")} />;
   const facts: [string, React.ReactNode][] = [
-    ["Standing", <>{n.rank}{n.rank_ar && <bdi lang="ar" className="ar-inline"> {n.rank_ar}</bdi>}</>],
+    ["Standing", <>{!(rtl() && n.rank_ar) && say(n.rank)}{n.rank_ar && <bdi lang="ar" className="ar-inline"> {n.rank_ar}</bdi>}</>],
     ["Born", n.birth && year(n.birth)],
     ["Died", n.death && <>{year(n.death)}{n.died_in && <>, <bdi lang="ar">{n.died_in}</bdi></>}</>],
     ["Lived in", n.lived && <bdi lang="ar">{n.lived}</bdi>],
-    ["Reports", !!n.n && `In the chains of ${num(n.n)} reports in the library`],
-    ["Take care", (n.tadlis || n.ikhtilat) && [n.tadlis && "Known to report without always naming who told him directly (tadlis)", n.ikhtilat && "His memory is said to have weakened later in life (ikhtilat)"].filter(Boolean).join(". ") + "."],
+    ["Reports", !!n.n && t("In the chains of {n} reports in the library", { n: num(n.n) })],
+    ["Take care", (n.tadlis || n.ikhtilat) && [n.tadlis && t("Known to report without always naming who told him directly (tadlis)"), n.ikhtilat && t("His memory is said to have weakened later in life (ikhtilat)")].filter(Boolean).join(`${stop()} `) + stop()],
   ];
   const said = allSaid ? n.said : n.said.slice(0, 8);
   return (
     <article className="page">
       <header className="title person-title">
         <h1>{personName(n)}</h1>
-        <bdi lang="ar" className="ar-title">
-          {n.ar}
-        </bdi>
+        {!rtl() && (
+          <bdi lang="ar" className="ar-title">
+            {n.ar}
+          </bdi>
+        )}
       </header>
       {(n.full || n.alt) && (
         <p className="soft">
-          {n.full && n.full !== n.name && <>In full: {n.full}. </>}
-          {n.alt && <>Also written {n.alt}.</>}
+          {n.full && n.full !== n.name && <>{tx("In full: {name}.", { name: <bdi>{n.full}</bdi> })} </>}
+          {n.alt && <>{tx("Also written {name}.", { name: <bdi>{n.alt}</bdi> })}</>}
         </p>
       )}
       <dl className="facts">
         {facts.map(([k, v]) => v && (
           <div key={k}>
-            <dt>{k}</dt>
+            <dt>{t(k)}</dt>
             <dd>{v}</dd>
           </div>
         ))}
         <div>
-          <dt>Lineage</dt>
+          <dt>{t("Lineage")}</dt>
           <dd>
             <bdi lang="ar">{n.full_ar}</bdi>
           </dd>
@@ -51,8 +54,8 @@ export function Narrator({ id }: { id: string }) {
 
       {n.said.length > 0 && (
         <section className="block">
-          <h2>What the critics said</h2>
-          <p className="soft">Statements by scholars of narrators, in their own Arabic words.</p>
+          <h2>{t("What the critics said")}</h2>
+          <p className="soft">{t("Statements by scholars of narrators, in their own Arabic words.")}</p>
           <ul className="said" dir="rtl" lang="ar">
             {said.map((s, i) => (
               <li key={i}>
@@ -66,19 +69,19 @@ export function Narrator({ id }: { id: string }) {
           </ul>
           {n.said.length > said.length && (
             <button className="btn quiet" onClick={() => setAllSaid(true)}>
-              Show all {n.said.length}
+              {t("Show all {n}", { n: n.said.length })}
             </button>
           )}
         </section>
       )}
       <Legend bands={new Set([...n.teachers, ...n.students].map((p) => p.band))} />
       <div className="two">
-        <People title="Learned from" list={n.teachers} total={n.n_teachers} />
-        <People title="Taught" list={n.students} total={n.n_students} />
+        <People title={t("Learned from")} list={n.teachers} total={n.n_teachers} />
+        <People title={t("Taught")} list={n.students} total={n.n_students} />
       </div>
       {n.examples.length > 0 && (
         <section className="block">
-          <h2>Narrations through {personName(n)}</h2>
+          <h2>{t("Narrations through {who}", { who: personName(n) })}</h2>
           {n.examples.map((c) => (
             <Item key={c.slug} card={c} />
           ))}
@@ -93,7 +96,7 @@ function People({ title, list, total }: { title: string; list: (Person & { share
   return (
     <section className="block">
       <h2>{title}</h2>
-      <p className="soft">{list.length < total ? `The ${list.length} most frequent of ${num(total)}` : plural(total, "person", "people")}, by the number of reports they share.</p>
+      <p className="soft">{t("{n}, by the number of reports they share.", { n: list.length < total ? t("The {n} most frequent of {all}", { n: list.length, all: num(total) }) : plural(total, "person", "people") })}</p>
       <ul className="people">
         {list.map((p) => (
           <li key={p.id} className={`b-${p.band}`}>
@@ -109,18 +112,21 @@ function People({ title, list, total }: { title: string; list: (Person & { share
 export function LibraryPage({ id }: { id: string }) {
   const { data: h, error, retry } = useApi<LibraryHadith>(`/api/library/${id}`);
   if (error) return <Trouble error={error} retry={retry} />;
-  if (!h) return <Waiting what="Opening the report" />;
+  if (!h) return <Waiting what={t("Opening the report")} />;
   return (
     <article className="page hadith">
       <header className="title">
         <h1>
-          <bdi lang="ar">{h.book}</bdi>, no. {h.no}
+          <bdi lang="ar">{h.book}</bdi>
+          {t(", no. {n}", { n: h.no })}
         </h1>
         <Grade tier={h.verdict.tier}>{h.verdict.name}</Grade>
       </header>
       <p className="soft">
         <bdi lang="ar">{h.author}</bdi>
-        {h.died ? `, died ${year(h.died)}` : ""}. {h.type_name && `${h.type_name[0]}. `}This report is from the Arabic library and has not been translated.
+        {h.died ? t(", died {year}", { year: year(h.died) }) : ""}
+        {stop()} {h.type_name && `${t(h.type_name[0])}${stop()} `}
+        {t("This report is from the Arabic library and has not been translated.")}
       </p>
       <Arabic className="reading solo">
         {h.isnad.length > 0 && (
@@ -132,24 +138,24 @@ export function LibraryPage({ id }: { id: string }) {
       </Arabic>
       {h.core && (
         <p>
-          This is the library's copy of <Link href={`/hadith/${h.core.slug}`}>{h.core.label}</Link>. Its grading, chain and translation are shown there.
+          {tx("This is the library's copy of {link}. Its grading, chain and translation are shown there.", { link: <Link href={`/hadith/${h.core.slug}`}>{ref(h.core.label)}</Link> })}
         </p>
       )}
       <section className="block">
-        <h2>How it is graded</h2>
+        <h2>{t("How it is graded")}</h2>
         {h.graders.length ? (
           <table className="grades">
             <thead>
               <tr>
-                <th scope="col">Scholar</th>
-                <th scope="col">Their words</th>
-                <th scope="col" className="wide">Printed in</th>
+                <th scope="col">{t("Scholar")}</th>
+                <th scope="col">{t("Their words")}</th>
+                <th scope="col" className="wide">{t("Printed in")}</th>
               </tr>
             </thead>
             <tbody>
               {h.graders.map((g, i) => (
                 <tr key={i}>
-                  <th scope="row">{g.by}</th>
+                  <th scope="row">{t(g.by)}</th>
                   <td>
                     <bdi lang="ar" className="ar-inline">{g.ar}</bdi>
                   </td>
@@ -160,25 +166,26 @@ export function LibraryPage({ id }: { id: string }) {
           </table>
         ) : h.core ? (
           <p>
-            <Grade tier={h.verdict.tier}>{h.verdict.name}</Grade>, as <Link href={`/hadith/${h.core.slug}`}>{h.core.label}</Link>.
+            <Grade tier={h.verdict.tier}>{h.verdict.name}</Grade>
+            {tx(", as {link}.", { link: <Link href={`/hadith/${h.core.slug}`}>{ref(h.core.label)}</Link> })}
           </p>
         ) : h.verdict.tier === 1 ? (
-          <p>It is in one of the two Sahihs, whose narrations scholars have accepted as authentic.</p>
+          <p>{t("It is in one of the two Sahihs, whose narrations scholars have accepted as authentic.")}</p>
         ) : (
-          <p>None of our sources records a scholar's grading for this report, so we cannot say how sound it is.</p>
+          <p>{t("None of our sources records a scholar's grading for this report, so we cannot say how sound it is.")}</p>
         )}
       </section>
       {h.same.length > 0 && (
         <section className="block">
-          <h2>Translated versions of the same narration</h2>
+          <h2>{t("Translated versions of the same narration")}</h2>
           <ul className="versions">
             {h.same.slice(0, 5).map((s) => (
               <li key={s.slug}>
                 <p className="ref">
-                  <Link href={`/hadith/${s.slug}`}>{s.label}</Link>
+                  <Link href={`/hadith/${s.slug}`}>{ref(s.label)}</Link>
                   <Grade tier={s.tier}>{s.grade}</Grade>
                 </p>
-                {s.en && <p>{s.en.length > 320 ? `${s.en.slice(0, 320).replace(/\s\S*$/, "")} …` : s.en}</p>}
+                {s.en && <p {...ENGLISH}>{s.en.length > 320 ? `${s.en.slice(0, 320).replace(/\s\S*$/, "")} …` : s.en}</p>}
               </li>
             ))}
           </ul>
@@ -186,8 +193,8 @@ export function LibraryPage({ id }: { id: string }) {
       )}
       {h.tree && (
         <section className="block chain">
-          <h2>Who passed it on</h2>
-          {h.tree_how !== "recorded" && <p className="soft">The library has no recorded chain here, so this one was read from the names in the text.</p>}
+          <h2>{t("Who passed it on")}</h2>
+          {h.tree_how !== "recorded" && <p className="soft">{t("The library has no recorded chain here, so this one was read from the names in the text.")}</p>}
           <Tree data={h.tree} label="Chain of narrators" />
         </section>
       )}
@@ -200,9 +207,9 @@ export function Collections() {
   if (error) return <Trouble error={error} retry={retry} />;
   return (
     <div className="page">
-      <h1>The collections</h1>
-      <p className="lede">Each bar shows how a collection's narrations are graded.</p>
-      {data ? <CollectionList items={data.collections} /> : <Waiting what="Loading the collections" />}
+      <h1>{t("The collections")}</h1>
+      <p className="lede">{t("Each bar shows how a collection's narrations are graded.")}</p>
+      {data ? <CollectionList items={data.collections} /> : <Waiting what={t("Loading the collections")} />}
     </div>
   );
 }
@@ -212,26 +219,28 @@ type Books = Omit<Collection, "tiers"> & { author_ar: string; books: { no: numbe
 export function CollectionPage({ cid }: { cid: string }) {
   const { data: c, error, retry } = useApi<Books>(`/api/collections/${cid}`);
   if (error) return <Trouble error={error} retry={retry} />;
-  if (!c) return <Waiting what="Opening the collection" />;
+  if (!c) return <Waiting what={t("Opening the collection")} />;
   return (
     <div className="page">
-      <nav className="trail" aria-label="Where this is">
-        <Link href="/collections">Collections</Link>
+      <nav className="trail" aria-label={t("Where this is")}>
+        <Link href="/collections">{t("Collections")}</Link>
       </nav>
       <header className="title person-title">
-        <h1>{c.name_en}</h1>
-        <bdi lang="ar" className="ar-title">{c.name_ar}</bdi>
+        <h1>{ref(c.name_en)}</h1>
+        {!rtl() && <bdi lang="ar" className="ar-title">{c.name_ar}</bdi>}
       </header>
       <p className="soft">
-        {c.author_en}
-        {c.died_ah ? `, died ${year(c.died_ah)}` : ""}. {plural(c.n, "entry", "entries")}
-        {c.n_en === 0 ? ", in Arabic only" : c.n_en < c.n ? `, ${num(c.n_en)} with English` : ""}.
+        {t(c.author_en)}
+        {c.died_ah ? t(", died {year}", { year: year(c.died_ah) }) : ""}
+        {stop()} {plural(c.n, "entry", "entries")}
+        {c.n_en === 0 ? t(", in Arabic only") : c.n_en < c.n ? t(", {n} with English", { n: num(c.n_en) }) : ""}
+        {stop()}
       </p>
       <ul className="booklist">
         {c.books.map((b) => (
           <li key={b.no}>
-            <Link href={`/collections/${c.id}/${b.no}`}>{b.en || `Book ${b.no}`}</Link>
-            <bdi lang="ar">{b.ar}</bdi>
+            <Link href={`/collections/${c.id}/${b.no}`}>{(rtl() && b.ar) || b.en || t("Book {n}", { n: b.no })}</Link>
+            {!(rtl() && b.ar) && <bdi lang="ar">{b.ar}</bdi>}
             <span className="soft">{num(b.n)}</span>
           </li>
         ))}
@@ -245,29 +254,29 @@ export function BookView({ cid, book }: { cid: string; book: string }) {
   const [, go] = useLocation();
   const { data: b, error, retry } = useApi<BookPage>(`/api/collections/${cid}/${book}?offset=${(page - 1) * 20}&limit=20`);
   if (error) return <Trouble error={error} retry={retry} />;
-  if (!b) return <Waiting what="Opening the book" />;
+  if (!b) return <Waiting what={t("Opening the book")} />;
   const last = Math.ceil(b.count / 20);
   return (
     <div className="page">
-      <nav className="trail" aria-label="Where this is">
-        <Link href="/collections">Collections</Link>
-        <Link href={`/collections/${cid}`}>{b.coll_name}</Link>
+      <nav className="trail" aria-label={t("Where this is")}>
+        <Link href="/collections">{t("Collections")}</Link>
+        <Link href={`/collections/${cid}`}>{ref(b.coll_name)}</Link>
       </nav>
       <header className="title person-title">
-        <h1>{b.en || `Book ${b.book}`}</h1>
-        <bdi lang="ar" className="ar-title">{b.ar}</bdi>
+        <h1>{(rtl() && b.ar) || b.en || t("Book {n}", { n: b.book })}</h1>
+        {!rtl() && <bdi lang="ar" className="ar-title">{b.ar}</bdi>}
       </header>
-      <p className="soft">{plural(b.count, "entry", "entries")}, in the order of the book.</p>
+      <p className="soft">{t("{n}, in the order of the book.", { n: plural(b.count, "entry", "entries") })}</p>
       <div className="plain-list">
         {b.items.map((c) => (
           <Item key={c.slug} card={c} />
         ))}
       </div>
       {last > 1 && (
-        <nav className="pager" aria-label="Pages">
-          {page > 1 ? <Link href={`/collections/${cid}/${book}?page=${page - 1}`}>Previous page</Link> : <span />}
+        <nav className="pager" aria-label={t("Pages")}>
+          {page > 1 ? <Link href={`/collections/${cid}/${book}?page=${page - 1}`}>{t("Previous page")}</Link> : <span />}
           <label>
-            Page{" "}
+            {t("Page")}{" "}
             <select value={page} onChange={(e) => go(`/collections/${cid}/${book}?page=${e.target.value}`)}>
               {Array.from({ length: last }, (_, i) => (
                 <option key={i} value={i + 1}>
@@ -275,9 +284,9 @@ export function BookView({ cid, book }: { cid: string; book: string }) {
                 </option>
               ))}
             </select>{" "}
-            of {last}
+            {t("of {n}", { n: last })}
           </label>
-          {page < last ? <Link href={`/collections/${cid}/${book}?page=${page + 1}`}>Next page</Link> : <span />}
+          {page < last ? <Link href={`/collections/${cid}/${book}?page=${page + 1}`}>{t("Next page")}</Link> : <span />}
         </nav>
       )}
     </div>

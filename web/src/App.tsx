@@ -1,6 +1,8 @@
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Route, Switch, useLocation, useSearch } from "wouter";
+import { rtl, speak, t, tongueNow } from "./lang";
 import { SearchBox } from "./parts/SearchBox";
+import { useTongue } from "./parts/tongue";
 import { Fatwa, Fatwas } from "./pages/Fatwa";
 import { Hadith } from "./pages/Hadith";
 import { Home } from "./pages/Home";
@@ -53,12 +55,12 @@ function useScroll(where: string, main: React.RefObject<HTMLElement | null>) {
   }, [where, main]);
 }
 
-function useTitle(path: string, search: string) {
+function useTitle(path: string, search: string, tongue: string) {
   useEffect(() => {
     const q = new URLSearchParams(search).get("q");
-    const t = path === "/search" && q ? q : path.startsWith("/how") ? "How it works" : path === "/collections" ? "The collections" : path === "/fatwas" ? "Fatwas" : "";
-    document.title = t ? `${t} | ${SITE.name}` : `${SITE.name}: search the hadith`;
-    if (t || path === "/") return;
+    const name = path === "/search" && q ? q : path.startsWith("/how") ? t("How it works") : path === "/collections" ? t("The collections") : path === "/fatwas" ? t("Fatwas") : "";
+    document.title = name ? `${name} | ${SITE.name}` : `${SITE.name}: ${t("search the hadith")}`;
+    if (name || path === "/") return;
     // other pages take their title from their heading, at once or when it arrives
     const take = () => {
       const h = document.querySelector("main h1")?.textContent;
@@ -69,7 +71,7 @@ function useTitle(path: string, search: string) {
     const look = new MutationObserver(() => take() && look.disconnect());
     look.observe(document.body, { childList: true, subtree: true });
     return () => look.disconnect();
-  }, [path, search]);
+  }, [path, search, tongue]);
 }
 
 function Theme() {
@@ -85,8 +87,8 @@ function Theme() {
         setOn(next === "dark");
       }}
     >
-      {on ? "Light" : "Dark"}
-      <span className="sr"> colours</span>
+      {on ? t("Light") : t("Dark")}
+      <span className="sr"> {t("colours")}</span>
     </button>
   );
 }
@@ -99,10 +101,10 @@ class Guard extends Component<{ children: ReactNode }, { broken: boolean }> {
     if (!this.state.broken) return this.props.children;
     return (
       <div className="trouble" role="alert">
-        <h1>This page could not be shown</h1>
-        <p>Something on it went wrong. The address may be damaged, or this is a fault of ours.</p>
+        <h1>{t("This page could not be shown")}</h1>
+        <p>{t("Something on it went wrong. The address may be damaged, or this is a fault of ours.")}</p>
         <p className="row">
-          <a href="/">Go to the search page</a>
+          <a href="/">{t("Go to the search page")}</a>
         </p>
       </div>
     );
@@ -122,27 +124,31 @@ export function App() {
   const search = useSearch();
   const main = useRef<HTMLElement>(null);
   useScroll(path + (search ? `?${search}` : ""), main);
-  useTitle(path, search);
+  speak(useTongue());
+  const tongue = tongueNow();
+  useLayoutEffect(() => {
+    document.documentElement.lang = tongue;
+    document.documentElement.dir = rtl() ? "rtl" : "ltr";
+  }, [tongue]);
+  useTitle(path, search, tongue);
   const q = path === "/search" ? (new URLSearchParams(search).get("q") ?? "") : "";
   return (
     <>
-      <a className="skip" href="#main">
-        Skip to the content
-      </a>
+      <a className="skip" href="#main">{t("Skip to the content")}</a>
       <header className="top">
-        <Link href="/" className="mark" aria-label={`${SITE.name}, home`}>
+        <Link href="/" className="mark" aria-label={t("{site}, home", { site: SITE.name })}>
           {SITE.name} <bdi lang="ar">{SITE.arabic}</bdi>
         </Link>
         {path !== "/" && <SearchBox value={q} />}
-        <nav aria-label="Site">
-          <Link href="/collections">Collections</Link>
-          <Link href="/fatwas">Fatwas</Link>
-          <Link href="/how-it-works">How it works</Link>
+        <nav aria-label={t("Site")}>
+          <Link href="/collections">{t("Collections")}</Link>
+          <Link href="/fatwas">{t("Fatwas")}</Link>
+          <Link href="/how-it-works">{t("How it works")}</Link>
           <Theme />
         </nav>
       </header>
       <main id="main" ref={main} tabIndex={-1}>
-        <Guard key={path}>
+        <Guard key={path + tongue}>
         <Switch>
           <Route path="/" component={Home} />
           <Route path="/search" component={Search} />
@@ -157,9 +163,9 @@ export function App() {
           <Route path="/how-it-works" component={Method} />
           <Route>
             <div className="trouble">
-              <h1>Nothing at this address</h1>
+              <h1>{t("Nothing at this address")}</h1>
               <p>
-                The page may have moved. <Link href="/">Go to the search page</Link>
+                {t("The page may have moved.")} <Link href="/">{t("Go to the search page")}</Link>
               </p>
             </div>
           </Route>
@@ -168,9 +174,10 @@ export function App() {
       </main>
       <footer className="foot">
         <p>
-          {SITE.name} shows what the hadith say, how each was graded, and what scholars answered. It gives no rulings of its own. <Link href="/how-it-works">How it works, and where the texts come from</Link>
+          {t("{site} shows what the hadith say, how each was graded, and what scholars answered. It gives no rulings of its own.", { site: SITE.name })}{" "}
+          <Link href="/how-it-works">{t("How it works, and where the texts come from")}</Link>
         </p>
-        <p className="small">AH counts the years of the Islamic calendar, from the Prophet's emigration to Madina in 622 CE.</p>
+        <p className="small">{t("AH counts the years of the Islamic calendar, from the Prophet's emigration to Madina in 622 CE.")}</p>
       </footer>
     </>
   );

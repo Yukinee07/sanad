@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
+import { t } from "../lang";
 import { TONGUES, Tongues, useTongue } from "./tongue";
 
 export function SearchBox({ value = "", big = false, focus = false }: { value?: string; big?: boolean; focus?: boolean }) {
@@ -27,9 +28,7 @@ export function SearchBox({ value = "", big = false, focus = false }: { value?: 
     <div className={big ? "asking big" : "asking"}>
     <Tongues missing={missing && !tongue} />
     {missing && !tongue && (
-      <p className="small choose" role="alert">
-        Choose your language first, then search.
-      </p>
+      <p className="small choose" role="alert">{t("Choose your language first, then search.")}</p>
     )}
     <form
       className={big ? "search big" : "search"}
@@ -48,9 +47,7 @@ export function SearchBox({ value = "", big = false, focus = false }: { value?: 
         go(`/search?${p}`);
       }}
     >
-      <label className="sr" htmlFor={big ? "q-big" : "q"}>
-        Ask a question or type a few words
-      </label>
+      <label className="sr" htmlFor={big ? "q-big" : "q"}>{t("Ask a question or type a few words")}</label>
       <input
         ref={box}
         id={big ? "q-big" : "q"}
@@ -64,9 +61,7 @@ export function SearchBox({ value = "", big = false, focus = false }: { value?: 
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
-      <button type="submit" className="btn">
-        Search
-      </button>
+      <button type="submit" className="btn">{t("Search")}</button>
     </form>
     </div>
   );

@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent,
 import { Link, useLocation } from "wouter";
 import type { Card, LibraryCard } from "../api";
 import { Urdu, useTongue } from "./tongue";
-import { Arabic, Grade, KIND, Teller, gradedBy, listed, opening } from "./bits";
+import { ref, said, t, tx } from "../lang";
+import { Arabic, En, Grade, KIND, Teller, gradedBy, listed, opening } from "./bits";
 
 /** Long narrations are folded, and unfold in place. `short` stands in while folded. */
 export function Fold({ children, short, lines }: { children: ReactNode; short?: ReactNode; lines: number }) {
@@ -26,7 +27,7 @@ export function Fold({ children, short, lines }: { children: ReactNode; short?: 
       </div>
       {(long || open || !!short) && (
         <button className="link more" onClick={() => setOpen(!open)} aria-expanded={open}>
-          {open ? "Show less" : "Show all of it"}
+          {open ? t("Show less") : t("Show all of it")}
         </button>
       )}
     </>
@@ -47,50 +48,51 @@ export function Item({ card, arabic = false }: { card: Card; arabic?: boolean })
   const href = `/hadith/${card.slug}`;
   const tongue = useTongue();
   const urdu = tongue === "ur";
+  const alone = tongue === "ar"; // who reads Arabic needs no translation
   return (
     <article className="item" onClick={useOpen(href)}>
       <p className="from">
         <span>
-          From <Teller card={card} />
+          {tx("From {who}", { who: <Teller card={card} /> })}
         </span>
-        {card.type && KIND[card.type] && <span className="kind">{KIND[card.type]}</span>}
+        {card.type && KIND[card.type] && <span className="kind">{t(KIND[card.type])}</span>}
       </p>
       {urdu && card.ur ? (
         <Fold lines={6}>
           <Urdu>{card.ur.text}</Urdu>
         </Fold>
-      ) : card.en ? (
-        <Fold lines={6} short={card.focus ? <p className="en">… {card.en.slice(card.focus)}</p> : undefined}>
-          <p className="en">
+      ) : alone ? null : card.en ? (
+        <Fold lines={6} short={card.focus ? <En>… {card.en.slice(card.focus)}</En> : undefined}>
+          <En>
             {opening(card, card.en)}
             {card.en}
-          </p>
+          </En>
         </Fold>
       ) : (
-        !arabic && <p className="soft small">Arabic only. There is no English translation of this one in our sources.</p>
+        !arabic && <p className="soft small">{t("Arabic only. There is no English translation of this one in our sources.")}</p>
       )}
-      {urdu && !card.ur && card.en && <p className="soft small">There is no Urdu translation of this one in our sources.</p>}
-      {(arabic || !(card.en || (urdu && card.ur))) && (
+      {urdu && !card.ur && card.en && <p className="soft small">{t("There is no Urdu translation of this one in our sources.")}</p>}
+      {(arabic || alone || !(card.en || (urdu && card.ur))) && (
         <Fold lines={5}>
           <Arabic>{card.ar}</Arabic>
         </Fold>
       )}
       {card.notes.map((n) => (
         <p key={n} className="aside">
-          {n}
+          {said(n)}
         </p>
       ))}
-      {card.why && <p className="aside">{card.why}</p>}
+      {card.why && <p className="aside">{said(card.why)}</p>}
       <p className="ref">
         <Link href={href} className="open">
-          {card.label}
+          {ref(card.label)}
         </Link>
         <Grade tier={card.tier}>{card.grade}</Grade>
         <span className="soft">{gradedBy(card)}</span>
         {!!card.also && (
           <span className="soft">
-            Also in {listed(card.also_in ?? [])}
-            {card.also > (card.also_in?.length ?? 0) && `, ${card.also} places in all`}
+            {t("Also in {books}", { books: listed(card.also_in ?? []) })}
+            {card.also > (card.also_in?.length ?? 0) && t(", {n} places in all", { n: card.also })}
           </span>
         )}
       </p>
@@ -107,12 +109,13 @@ export function LibraryItem({ card }: { card: LibraryCard }) {
       </Fold>
       <p className="ref">
         <Link href={href} className="open">
-          <bdi lang="ar">{card.book}</bdi>, no. {card.no}
+          <bdi lang="ar">{card.book}</bdi>
+          {t(", no. {n}", { n: card.no })}
         </Link>
         <Grade tier={card.tier}>{card.grade}</Grade>
         <span className="soft">
           <bdi lang="ar">{card.author}</bdi>
-          {card.died ? `, died ${card.died} AH` : ""}
+          {card.died ? t(", died {year}", { year: t("{ah} AH", { ah: card.died }) }) : ""}
         </span>
       </p>
     </article>

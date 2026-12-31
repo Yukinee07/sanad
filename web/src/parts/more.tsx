@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useKept, type ApiError } from "../api";
+import { t } from "../lang";
 import { num } from "./bits";
 
 /** "Show more": the button says how many, and the keyboard lands on the first new one. */
@@ -30,9 +31,9 @@ export function useMore<T>(key: string, count: number, base: T[], load: (offset:
   const button = (step: number) =>
     left > 0 && (
       <>
-        {failed && <p role="alert">{failed.message}</p>}
+        {failed && <p role="alert">{t(failed.message)}</p>}
         <button className="btn quiet" onClick={more} disabled={busy}>
-          {busy ? "Loading" : left <= step ? `Show the ${left === 1 ? "last one" : `other ${left}`}` : `Show ${step} more, ${num(left)} left`}
+          {busy ? t("Loading") : left <= step ? (left === 1 ? t("Show the last one") : t("Show the other {n}", { n: left })) : t("Show {n} more, {left} left", { n: step, left: num(left) })}
         </button>
       </>
     );

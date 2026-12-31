@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Link } from "wouter";
 import type { TreeData, TreeNode } from "../api";
+import { rtl, said, stop, t } from "../lang";
 import { GAP, num, personName, year } from "./bits";
 import { layout, through } from "./layout";
 
@@ -18,10 +19,10 @@ export const BAND = Object.fromEntries(BANDS) as Record<string, string>;
 /** What the colours mean, for the people who are there. */
 export function Legend({ bands }: { bands: Set<string> }) {
   return (
-    <ul className="legend" aria-label="What the colours mean">
-      {BANDS.filter(([b]) => bands.has(b)).map(([b, t]) => (
+    <ul className="legend" aria-label={t("What the colours mean")}>
+      {BANDS.filter(([b]) => bands.has(b)).map(([b, name]) => (
         <li key={b} className={`b-${b}`}>
-          {t}
+          {t(name)}
         </li>
       ))}
     </ul>
@@ -100,11 +101,10 @@ export function Tree({ data, pivot, label }: { data: TreeData; pivot?: number | 
   const end = `after-${label.replace(/\W+/g, "-")}`;
   return (
     <figure className={wide ? "tree wide" : "tree"}>
-      <a className="skip-in" href={`#${end}`}>
-        Skip past the chain
-      </a>
+      <a className="skip-in" href={`#${end}`}>{t("Skip past the chain")}</a>
       <div
         className="tree-frame"
+        dir="ltr"
         ref={frame}
         tabIndex={0}
         role="group"
@@ -135,13 +135,13 @@ export function Tree({ data, pivot, label }: { data: TreeData; pivot?: number | 
                   aria-pressed={picked === id}
                   onClick={() => !hold.current?.moved && setPicked(picked === id ? null : id)}
                 >
-                  <span className="node-name" lang={!gap && !n.name ? "ar" : undefined}>
-                    {gap ? gap[0] : personName(n)}
+                  <span className="node-name" dir="auto" lang={!gap && (rtl() || !n.name) ? "ar" : undefined}>
+                    {gap ? t(gap[0]) : personName(n)}
                   </span>
                   {!gap && n.band !== "prophet" && (
-                    <span className="node-year">
-                      {n.band === "acceptable" ? "Acceptable" : BAND[n.band]}
-                      {n.death && `, d. ${n.death} AH`}
+                    <span className="node-year" dir="auto">
+                      {t(n.band === "acceptable" ? "Acceptable" : BAND[n.band])}
+                      {n.death && t(", d. {ah} AH", { ah: n.death })}
                     </span>
                   )}
                 </button>
@@ -151,18 +151,14 @@ export function Tree({ data, pivot, label }: { data: TreeData; pivot?: number | 
         </div>
       </div>
       <figcaption className="person" aria-live="polite">
-        {node ? <Person n={node} /> : <span className="soft">Choose a name to see who they were and which routes pass through them.</span>}
+        {node ? <Person n={node} /> : <span className="soft">{t("Choose a name to see who they were and which routes pass through them.")}</span>}
       </figcaption>
       <div className="tree-foot" id={end} tabIndex={-1}>
         <Legend bands={new Set(data.nodes.map((n) => n.band))} />
         {plan.width > 420 && (
           <div className="zoom">
-            <button className="btn quiet" onClick={() => scale(0.8)} aria-label="Make the chain smaller">
-              Smaller
-            </button>
-            <button className="btn quiet" onClick={() => scale(1.25)} aria-label="Make the chain larger">
-              Larger
-            </button>
+            <button className="btn quiet" onClick={() => scale(0.8)} aria-label={t("Make the chain smaller")}>{t("Smaller")}</button>
+            <button className="btn quiet" onClick={() => scale(1.25)} aria-label={t("Make the chain larger")}>{t("Larger")}</button>
           </div>
         )}
       </div>
@@ -171,20 +167,20 @@ export function Tree({ data, pivot, label }: { data: TreeData; pivot?: number | 
 }
 
 function Person({ n }: { n: TreeNode }) {
-  if (n.gap) return <p>{GAP[n.gap][1]}</p>;
-  if (n.rawi === -1) return <p>The narration is attributed to the Prophet Muhammad ﷺ.</p>;
+  if (n.gap) return <p>{t(GAP[n.gap][1])}</p>;
+  if (n.rawi === -1) return <p>{t("The narration is attributed to the Prophet Muhammad ﷺ.")}</p>;
   return (
     <>
       <p className="person-name">
-        <strong>{n.full ?? personName(n)}</strong>
-        <bdi lang="ar">{n.ar}</bdi>
+        <strong>{rtl() ? personName(n) : (n.full ?? personName(n))}</strong>
+        {!rtl() && <bdi lang="ar">{n.ar}</bdi>}
       </p>
       <p>
-        {n.rank}.{n.death && <> Died {year(n.death)}.</>}
-        {!!n.n && <> In the chains of {num(n.n)} reports in the library.</>}
+        {said(n.rank) + stop()}{n.death && ` ${t("Died {year}.", { year: year(n.death) })}`}
+        {!!n.n && ` ${t("In the chains of {n} reports in the library.", { n: num(n.n) })}`}
       </p>
       <p>
-        <Link href={`/narrator/${n.rawi}`}>Open this narrator's page</Link>
+        <Link href={`/narrator/${n.rawi}`}>{t("Open this narrator's page")}</Link>
       </p>
     </>
   );

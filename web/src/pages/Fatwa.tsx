@@ -1,5 +1,6 @@
 import { Link } from "wouter";
 import { useApi, type Body, type FatwaPage } from "../api";
+import { stop, t, tx } from "../lang";
 import { Trouble, Waiting, num, plural } from "../parts/bits";
 import { FatwaItem, givenBy, script } from "../parts/Fatwa";
 import { Item } from "../parts/Item";
@@ -8,48 +9,55 @@ import { Item } from "../parts/Item";
 export function Fatwa({ body, id }: { body: string; id: string }) {
   const { data: f, error, retry } = useApi<FatwaPage>(`/api/fatwa/${encodeURIComponent(body)}/${encodeURIComponent(id)}`);
   if (error) return <Trouble error={error} retry={retry} />;
-  if (!f) return <Waiting what="Opening the fatwa" />;
+  if (!f) return <Waiting what={t("Opening the fatwa")} />;
   const loose = f.cited.some((c) => !c.named);
   return (
     <article className="page opinion">
-      <nav className="trail" aria-label="Where this is">
-        <Link href="/fatwas">Fatwas</Link>
-        <span>{f.body_name}</span>
+      <nav className="trail" aria-label={t("Where this is")}>
+        <Link href="/fatwas">{t("Fatwas")}</Link>
+        <span>{t(f.body_name)}</span>
       </nav>
       <header>
         <h1 {...script(f.lang)}>{f.title}</h1>
         <p className="soft">
-          {f.body_name}
-          {givenBy(f) && `. ${givenBy(f)}`}
+          {t(f.body_name)}
+          {givenBy(f) && (
+            <>
+              {stop()} <bdi>{givenBy(f)}</bdi>
+            </>
+          )}
         </p>
       </header>
       <p className="note" role="note">
-        This is the opinion of {f.mufti ?? f.body_name}, given to the person who asked. Scholars can differ, and your own case may not be the same, so ask one you trust before you act on it.
+        {tx("This is the opinion of {who}, given to the person who asked. Scholars can differ, and your own case may not be the same, so ask one you trust before you act on it.", { who: <bdi>{f.mufti ?? t(f.body_name)}</bdi> })}
       </p>
       <div className={!f.cited.length ? "" : f.linked ? "with-side unbound" : "with-side"}>
         <div className="reading">
           {f.linked && (
             <section>
               <p>
-                {f.asks ? (
-                  <>
-                    {f.body_name} <a href={f.asks} target="_blank" rel="noreferrer">does not allow</a> its fatwas to be published anywhere else,
-                  </>
-                ) : (
-                  <>The fatwas of {f.body_name} are read on its own site,</>
-                )}{" "}
-                so the question and the answer are not copied here. This page gives the title{f.cited.length > 0 && " and the hadith that the answer quotes"}.
+                {f.asks
+                  ? tx("{body} {link} its fatwas to be published anywhere else, so the question and the answer are not copied here.", {
+                      body: t(f.body_name),
+                      link: (
+                        <a href={f.asks} target="_blank" rel="noreferrer">
+                          {t("does not allow")}
+                        </a>
+                      ),
+                    })
+                  : t("The fatwas of {body} are read on its own site, so the question and the answer are not copied here.", { body: t(f.body_name) })}{" "}
+                {f.cited.length > 0 ? t("This page gives the title and the hadith that the answer quotes.") : t("This page gives the title.")}
               </p>
               <p>
                 <a className="btn" href={f.url} target="_blank" rel="noreferrer">
-                  Read it at {new URL(f.url).hostname.replace("www.", "")}
+                  {t("Read it at {site}", { site: new URL(f.url).hostname.replace("www.", "") })}
                 </a>
               </p>
             </section>
           )}
           {f.question && (
             <section className="question" aria-labelledby="asked-h">
-              <h2 id="asked-h">What was asked</h2>
+              <h2 id="asked-h">{t("What was asked")}</h2>
               {f.question.split(/\n\n+/).map((p, i) => (
                 <p key={i} {...script(f.lang)}>
                   {p}
@@ -58,14 +66,14 @@ export function Fatwa({ body, id }: { body: string; id: string }) {
             </section>
           )}
           {!f.linked && <section aria-labelledby="answered-h">
-            <h2 id="answered-h">What was answered</h2>
+            <h2 id="answered-h">{t("What was answered")}</h2>
             {f.paras.map((p, i) => {
               const inside = p.segs.map((s, k) =>
                 s.q ? (
                   <span key={k}>
                     <mark>{s.t}</mark>
                     {s.c?.map((n) => (
-                      <a key={n} className="mark-no" href={`#cited-${n}`} aria-label={`Narration ${n} in the list`}>
+                      <a key={n} className="mark-no" href={`#cited-${n}`} aria-label={t("Narration {n} in the list", { n })}>
                         {n}
                       </a>
                     ))}
@@ -75,7 +83,9 @@ export function Fatwa({ body, id }: { body: string; id: string }) {
                 ),
               );
               return p.kind === "h" ? (
-                <h3 key={i}>{inside}</h3>
+                <h3 key={i} {...script(f.lang)}>
+                  {inside}
+                </h3>
               ) : (
                 <p key={i} {...script(f.lang)}>
                   {inside}
@@ -84,24 +94,32 @@ export function Fatwa({ body, id }: { body: string; id: string }) {
             })}
           </section>}
           {!f.linked && <p className="small soft">
-            Reproduced word for word from{" "}
-            <a href={f.url} target="_blank" rel="noreferrer">
-              {f.body_name}
-            </a>
-            {f.date && `, dated ${f.date}`}. Paragraphs were divided for reading, and the numbers after quotations are ours.
+            {tx(
+              f.date
+                ? "Reproduced word for word from {link}, dated {date}. Paragraphs were divided for reading, and the numbers after quotations are ours."
+                : "Reproduced word for word from {link}. Paragraphs were divided for reading, and the numbers after quotations are ours.",
+              {
+                link: (
+                  <a href={f.url} target="_blank" rel="noreferrer">
+                    {t(f.body_name)}
+                  </a>
+                ),
+                date: <bdi>{f.date}</bdi>,
+              },
+            )}
           </p>}
           {f.about && (
             <details>
-              <summary>About the author</summary>
-              <p>{f.about}</p>
+              <summary>{t("About the author")}</summary>
+              <p dir="auto">{f.about}</p>
             </details>
           )}
         </div>
         {f.cited.length > 0 && (
           <aside aria-labelledby="cited-h">
-            <h2 id="cited-h">{f.cited.length === 1 ? "The hadith it cites" : `The ${num(f.cited.length)} hadith it cites`}</h2>
+            <h2 id="cited-h">{f.cited.length === 1 ? t("The hadith it cites") : t("The {n} hadith it cites", { n: num(f.cited.length) })}</h2>
             <p className="small soft">
-              As our collections have them, with their gradings. {loose && "Where the fatwa does not name the book, it says so."}
+              {t("As our collections have them, with their gradings.")} {loose && t("Where the fatwa does not name the book, it says so.")}
             </p>
             <ol>
               {f.cited.map((c) => (
@@ -110,7 +128,7 @@ export function Fatwa({ body, id }: { body: string; id: string }) {
                     {c.n}
                   </span>
                   <Item card={c} />
-                  {!c.named && <p className="small soft">The fatwa does not name this book. These are its words as they stand here.</p>}
+                  {!c.named && <p className="small soft">{t("The fatwa does not name this book. These are its words as they stand here.")}</p>}
                 </li>
               ))}
             </ol>
@@ -119,7 +137,7 @@ export function Fatwa({ body, id }: { body: string; id: string }) {
       </div>
       {f.like.length > 0 && (
         <section className="block" aria-labelledby="like-h">
-          <h2 id="like-h">What others answered to a similar question</h2>
+          <h2 id="like-h">{t("What others answered to a similar question")}</h2>
           <div className="fatwas">
             {f.like.map((x) => (
               <FatwaItem key={x.body + x.num} card={x} />
@@ -138,41 +156,45 @@ export function Fatwas() {
   const total = data?.bodies.reduce((n, b) => n + b.n, 0) ?? 0;
   return (
     <div className="page">
-      <h1>Fatwas</h1>
+      <h1>{t("Fatwas")}</h1>
       <p className="lede">
-        A fatwa is what a scholar answers when someone asks how to act. {total > 0 && `There are ${num(total)} here, from ${data!.bodies.length} bodies, in English and in Urdu, in the words in which they were published, or by title alone where a body does not allow more.`}
+        {t("A fatwa is what a scholar answers when someone asks how to act.")}{" "}
+        {total > 0 &&
+          t("There are {n} here, from {b} bodies, in English and in Urdu, in the words in which they were published, or by title alone where a body does not allow more.", { n: num(total), b: data!.bodies.length })}
       </p>
       <ul className="bodies">
         {data?.bodies.map((b) => (
           <li key={b.id}>
-            <h2>{b.name}</h2>
-            <p>{b.says}.</p>
+            <h2>{t(b.name)}</h2>
+            <p>{t(b.says) + stop()}</p>
             <p className="soft">
               {plural(b.n, "fatwa")}
-              {b.n_ur > 0 && (b.n_ur === b.n ? " in Urdu" : `, ${num(b.n_ur)} of them in Urdu`)}. {num(b.cites)} are tied to the hadith they cite.{" "}
+              {b.n_ur > 0 && (b.n_ur === b.n ? t(", all in Urdu") : t(", {n} of them in Urdu", { n: num(b.n_ur) }))}{stop()} {t("{n} are tied to the hadith they cite.", { n: num(b.cites) })}{" "}
               {b.linked && (
                 <>
-                  They are listed by title and open on its own site,{" "}
-                  {b.asks ? (
-                    <>
-                      because it <a href={b.asks} target="_blank" rel="noreferrer">does not allow</a> them to be published elsewhere.
-                    </>
-                  ) : (
-                    "where the answers are."
-                  )}{" "}
+                  {b.asks
+                    ? tx("They are listed by title and open on its own site, because it {link} them to be published elsewhere.", {
+                        link: (
+                          <a href={b.asks} target="_blank" rel="noreferrer">
+                            {t("does not allow")}
+                          </a>
+                        ),
+                      })
+                    : t("They are listed by title and open on its own site, where the answers are.")}{" "}
                 </>
               )}
-              <a href={b.site} target="_blank" rel="noreferrer">
-                Go to its site
-              </a>
+              <a href={b.site} target="_blank" rel="noreferrer">{t("Go to its site")}</a>
             </p>
           </li>
         ))}
       </ul>
       <section className="prose">
-        <h2>How to read them</h2>
+        <h2>{t("How to read them")}</h2>
         <p>
-          A hadith is graded by its chain. A fatwa has none: it is an opinion, and scholars of the same standing can hold different ones. On house loans, for example, <Link href="/fatwa/daralifta/5875">Egypt’s Dar al-Ifta permits</Link> what <Link href="/fatwa/islamqa/159213">Islam Q&A forbids</Link>. So none of them is graded or put above another here, and the narrations they rest on are shown with their gradings.
+          {tx("A hadith is graded by its chain. A fatwa has none: it is an opinion, and scholars of the same standing can hold different ones. On house loans, for example, {one} what {two}. So none of them is graded or put above another here, and the narrations they rest on are shown with their gradings.", {
+            one: <Link href="/fatwa/daralifta/5875">{t("Egypt’s Dar al-Ifta permits")}</Link>,
+            two: <Link href="/fatwa/islamqa/159213">{t("Islam Q&A forbids")}</Link>,
+          })}
         </p>
       </section>
     </div>

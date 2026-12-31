@@ -24,7 +24,7 @@ The site opens at http://localhost:8000. Loading takes about ten seconds and use
 
 ## What it does
 
-* Searches 51,421 entries from 17 collections by meaning and by wording. You choose Arabic, English, Urdu or Malay (Manglish too), and the search reads the question in that language. Seven of the books can be read in Urdu.
+* Searches 51,421 entries from 17 collections by meaning and by wording. You choose Arabic, English, Urdu or Malay (Manglish too), and the search reads the question in that language. The menus, buttons and messages follow, from right to left for Arabic and Urdu. Seven of the books can be read in Urdu.
 * Orders results by authenticity: Sahih, Hasan, scholars differ, not graded, Da'if, very weak or fabricated.
 * Answers with exact quotations from the narrations. Short ones are quoted whole, and longer ones with the sentences around them.
 * Says so when nothing in the collections answers the question, and when the narration closest to the question is a weak or disputed one.
@@ -114,3 +114,7 @@ The texts come from many hands, and not all of them may be republished freely.
 * **HadeethEnc.com** explanations may be reused if they are unchanged and credited where they appear, as they are here.
 * **The Arabic library** and **isnad-graph-lab** are CC BY 4.0: credit them, as the "How it works" page does.
 * **The Qur'an text** that tells a verse from a hadith is that of the [Tanzil Project](https://tanzil.net), CC BY 3.0. It has to stay unchanged and credited.
+
+## License
+
+The code is under the [MIT license](LICENSE): use it, change it and share it, as long as the notice stays with it. The license covers the code in this repository only. The hadith texts, translations, gradings, explanations and fatwas belong to others, are not in this repository, and keep the terms listed above. The same goes for the models the code downloads, one of which, the translator for Malay, states no license.

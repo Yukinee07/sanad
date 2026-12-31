@@ -1,5 +1,6 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import { useLocation, useSearch } from "wouter";
+import { t } from "../lang";
 
 /** The language a visitor asks in, and reads in where there is a translation. */
 export type Tongue = "ar" | "en" | "ur" | "ms";
@@ -7,7 +8,7 @@ export const TONGUES: { id: Tongue; name: string; ask: string }[] = [
   { id: "ar", name: "العربية", ask: "اكتب سؤالك بالعربية" },
   { id: "en", name: "English", ask: "Ask in English" },
   { id: "ur", name: "اردو", ask: "اپنا سوال اردو میں لکھیں" },
-  { id: "ms", name: "Bahasa Melayu", ask: "Tanya dalam Bahasa Melayu atau Manglish" },
+  { id: "ms", name: "Bahasa Melayu", ask: "Tanya dalam Melayu atau Manglish" },
 ];
 export const isTongue = (s: string | null): s is Tongue => TONGUES.some((t) => t.id === s);
 
@@ -44,10 +45,10 @@ export function Tongues({ missing = false }: { missing?: boolean }) {
   };
   return (
     <fieldset className={missing ? "tongues missing" : "tongues"}>
-      <legend className="sr">Language</legend>
-      {TONGUES.map((t) => (
-        <button key={t.id} type="button" lang={t.id} aria-pressed={now === t.id} onClick={() => pick(t.id)}>
-          {t.name}
+      <legend className="sr">{t("Language")}</legend>
+      {TONGUES.map((x) => (
+        <button key={x.id} type="button" lang={x.id} aria-pressed={now === x.id} onClick={() => pick(x.id)}>
+          {x.name}
         </button>
       ))}
     </fieldset>

@@ -1,11 +1,18 @@
 import { Link } from "wouter";
 import { useApi, type Stats } from "../api";
+import { ENGLISH, t, tongueNow } from "../lang";
 import { Grade, num } from "../parts/bits";
 
 export function Method() {
   const s = useApi<Stats>("/api/stats").data;
   return (
-    <article className="page prose">
+    <>
+    {tongueNow() !== "en" && (
+      <div className="page prose only-english">
+        <p className="note">{t("This page is in English only for now.")}</p>
+      </div>
+    )}
+    <article className="page prose" {...ENGLISH}>
       <h1>How it works</h1>
       <p className="lede">
         This site finds hadith and shows where each one comes from. It gives no rulings of its own. Scholars weigh many texts together before they reach one, so take questions of
@@ -173,5 +180,6 @@ export function Method() {
         </li>
       </ul>
     </article>
+    </>
   );
 }

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { get, useApi, useKept, type FatwaCard, type Fatwas, type Hadith as H, type Place, type Routes, type Verdict } from "../api";
-import { Arabic, Grade, Linked, Teller, Trouble, Waiting, gradedBy, num, personName, plural, year } from "../parts/bits";
+import { ENGLISH, ref, rtl, said as say, stop, t, tongueNow, tx } from "../lang";
+import { Arabic, En, Grade, Linked, Teller, Trouble, Waiting, gradedBy, num, personName, plural, year } from "../parts/bits";
 import { FatwaItem, TONGUE } from "../parts/Fatwa";
 import { Fold } from "../parts/Item";
 import { useMore } from "../parts/more";
@@ -12,38 +13,38 @@ export function Hadith({ slug }: { slug: string }) {
   const { data: h, error, retry } = useApi<H>(`/api/hadith/${encodeURIComponent(slug)}`);
   const tongue = useTongue();
   if (error) return <Trouble error={error} retry={retry} />;
-  if (!h) return <Waiting what="Opening the narration" />;
+  if (!h) return <Waiting what={t("Opening the narration")} />;
   const urdu = tongue === "ur";
   const long = h.en.length > 2600 || h.ar.length > 2600;
   const fold = (x: React.ReactNode, lines: number) => (long ? <Fold lines={lines}>{x}</Fold> : x);
   return (
     <article className="page hadith">
-      <nav className="trail" aria-label="Where this is">
-        <Link href={`/collections/${h.coll}`}>{h.coll_name}</Link>
-        <Link href={`/collections/${h.coll}/${h.book_no}`}>{h.book || `Book ${h.book_no}`}</Link>
+      <nav className="trail" aria-label={t("Where this is")}>
+        <Link href={`/collections/${h.coll}`}>{ref(h.coll_name)}</Link>
+        <Link href={`/collections/${h.coll}/${h.book_no}`}>{(rtl() && h.book_ar) || h.book || t("Book {n}", { n: h.book_no })}</Link>
       </nav>
       <header className="title">
-        <h1>{h.label}</h1>
+        <h1>{ref(h.label)}</h1>
         <Grade tier={h.verdict.tier}>{h.verdict.name}</Grade>
       </header>
-      {h.chapter && <p className="chapter">{h.chapter}</p>}
+      {h.chapter && <p className="chapter" dir="auto">{(rtl() && h.chapter_ar) || h.chapter}</p>}
       {h.notes.map((n) => (
         <p key={n} className="note" role="note">
-          {n}
+          {say(n)}
           {h.points_to && n.startsWith("This entry only") && (
             <>
               {" "}
-              It belongs to <Link href={`/hadith/${h.points_to.slug}`}>{h.points_to.label}</Link>.
+              {tx("It belongs to {link}.", { link: <Link href={`/hadith/${h.points_to.slug}`}>{ref(h.points_to.label)}</Link> })}
             </>
           )}
         </p>
       ))}
-      <nav className="jump" aria-label="On this page">
-        <a href="#grading">How it is graded</a>
-        <a href="#chain">Who passed it on</a>
-        {found(h) && <a href="#elsewhere">Where else it is found</a>}
-        {h.explanations.length > 0 && <a href="#meaning">What it means</a>}
-        {h.fatwas.count + h.fatwas.other.count > 0 && <a href="#fatwas">Fatwas that cite it</a>}
+      <nav className="jump" aria-label={t("On this page")}>
+        <a href="#grading">{t("How it is graded")}</a>
+        <a href="#chain">{t("Who passed it on")}</a>
+        {found(h) && <a href="#elsewhere">{t("Where else it is found")}</a>}
+        {h.explanations.length > 0 && <a href="#meaning">{t("What it means")}</a>}
+        {h.fatwas.count + h.fatwas.other.count > 0 && <a href="#fatwas">{t("Fatwas that cite it")}</a>}
       </nav>
 
       <div className="texts">
@@ -58,39 +59,41 @@ export function Hadith({ slug }: { slug: string }) {
                 <Urdu>{h.ur.text}</Urdu>
               )}
               <p className="small soft">
-                {h.ur.of && `This is the translation of ${h.ur.of}, which this entry quotes. `}The Urdu was translated by a person, not by a program. Our source does not say by whom.
+                {h.ur.of && `${t("This is the translation of {of}, which this entry quotes.", { of: ref(h.ur.of) })} `}
+                {t("The Urdu was translated by a person, not by a program. Our source does not say by whom.")}
               </p>
             </>
           ) : h.en ? (
             <>
               {fold(
-                <p className="en">
+                <En>
                   {h.narrator && <span className="lead">{h.narrator} </span>}
                   {h.en}
-                </p>,
+                </En>,
                 24,
               )}
               {h.note_en && (
                 <p className="small soft footnote">
-                  <strong>Translator's note.</strong> {h.note_en.replace(/^(?:Translator's )?note\s?:\s*/i, "")}
+                  <strong>{t("Translator's note.")}</strong> <bdi {...ENGLISH}>{h.note_en.replace(/^(?:Translator's )?note\s?:\s*/i, "")}</bdi>
                 </p>
               )}
             </>
           ) : h.elsewhere ? (
             <>
               <p className="soft">
-                Our sources have no translation of this entry. The same Companion's narration is translated in{" "}
-                <Link href={`/hadith/${h.elsewhere.slug}`}>{h.elsewhere.label}</Link>. The wording may differ a little:
+                {tx("Our sources have no translation of this entry. The same Companion's narration is translated in {link}. The wording may differ a little:", {
+                  link: <Link href={`/hadith/${h.elsewhere.slug}`}>{ref(h.elsewhere.label)}</Link>,
+                })}
               </p>
-              <p className="en">
+              <En>
                 {h.elsewhere.narrator && <span className="lead">{h.elsewhere.narrator} </span>}
                 {h.elsewhere.en}
-              </p>
+              </En>
             </>
           ) : (
-            <p className="soft">There is no English translation of this narration in our sources.</p>
+            <p className="soft">{t("There is no English translation of this narration in our sources.")}</p>
           )}
-          {!h.ur && urdu && h.en && <p className="small soft">There is no Urdu translation of this one in our sources, so it is shown in English.</p>}
+          {!h.ur && urdu && h.en && <p className="small soft">{t("There is no Urdu translation of this one in our sources, so it is shown in English.")}</p>}
         </div>
         <div className="reading arabic">
           {fold(
@@ -109,41 +112,39 @@ export function Hadith({ slug }: { slug: string }) {
 
       <dl className="facts">
         <div>
-          <dt>From</dt>
+          <dt>{t("From")}</dt>
           <dd>
-            {h.from.length || h.from_text ? <Teller card={h} /> : h.tree ? "The chain does not name who told it" : "No chain is recorded for this entry in our sources"}
+            {h.from.length || h.from_text ? <Teller card={h} /> : h.tree ? t("The chain does not name who told it") : t("No chain is recorded for this entry in our sources")}
           </dd>
         </div>
         {h.type_name && (
           <div>
-            <dt>Kind</dt>
+            <dt>{t("Kind")}</dt>
             <dd>
-              {h.type_name[0]}. <span className="soft">{h.type_name[1]}.</span>
+              {t(h.type_name[0]) + stop()} <span className="soft">{t(h.type_name[1]) + stop()}</span>
             </dd>
           </div>
         )}
         <div>
-          <dt>Compiled by</dt>
+          <dt>{t("Compiled by")}</dt>
           <dd>
-            {h.author}
-            {h.died ? `, died ${year(h.died)}` : ""}
+            {t(h.author)}
+            {h.died ? t(", died {year}", { year: year(h.died) }) : ""}
           </dd>
         </div>
         {h.source && (
           <div>
-            <dt>Quoted from</dt>
+            <dt>{t("Quoted from")}</dt>
             <dd>
-              <Link href={`/hadith/${h.source.slug}`}>{h.source.label}</Link>
+              <Link href={`/hadith/${h.source.slug}`}>{ref(h.source.label)}</Link>
             </dd>
           </div>
         )}
         {h.url && (
           <div>
-            <dt>Check it</dt>
+            <dt>{t("Check it")}</dt>
             <dd>
-              <a href={h.url} target="_blank" rel="noreferrer">
-                Read it on sunnah.com
-              </a>
+              <a href={h.url} target="_blank" rel="noreferrer">{t("Read it on sunnah.com")}</a>
             </dd>
           </div>
         )}
@@ -156,12 +157,16 @@ export function Hadith({ slug }: { slug: string }) {
       <Elsewhere h={h} />
       {h.explanations.map((e) => (
         <section key={e.id} className="block" id="meaning">
-          <h2>What it means</h2>
+          <h2>{t("What it means")}</h2>
           {e.lang === "en" ? (
-            e.text.split(/\n+/).map((p, i) => <p key={i}>{p}</p>)
+            e.text.split(/\n+/).map((p, i) => (
+              <p key={i} {...ENGLISH}>
+                {p}
+              </p>
+            ))
           ) : (
             <>
-              <p className="soft">This explanation is available in Arabic only.</p>
+              <p className="soft">{t("This explanation is available in Arabic only.")}</p>
               {e.text.split(/\n+/).map((p, i) => (
                 <Arabic key={i} className="plain">
                   {p}
@@ -170,21 +175,24 @@ export function Hadith({ slug }: { slug: string }) {
             </>
           )}
           <p className="small soft">
-            From{" "}
-            <a href={e.url} target="_blank" rel="noreferrer">
-              HadeethEnc.com, no. {e.id}
-            </a>
-            , reproduced unchanged. It was written for this wording: “{e.title}”
+            {tx("From {link}, reproduced unchanged. It was written for this wording: “{title}”", {
+              link: (
+                <a href={e.url} target="_blank" rel="noreferrer">
+                  {t("HadeethEnc.com, no. {n}", { n: e.id })}
+                </a>
+              ),
+              title: <bdi>{e.title}</bdi>,
+            })}
           </p>
         </section>
       ))}
 
       {h.fatwas.count + h.fatwas.other.count > 0 && <CitedBy h={h} />}
 
-      <nav className="pager" aria-label="Neighbouring entries">
-        {h.prev ? <Link href={`/hadith/${h.prev.slug}`}>Previous: {h.prev.label}</Link> : <span />}
-        <a href="#main">Back to the top</a>
-        {h.next ? <Link href={`/hadith/${h.next.slug}`}>Next: {h.next.label}</Link> : <span />}
+      <nav className="pager" aria-label={t("Neighbouring entries")}>
+        {h.prev ? <Link href={`/hadith/${h.prev.slug}`}>{t("Previous: {label}", { label: ref(h.prev.label) })}</Link> : <span />}
+        <a href="#main">{t("Back to the top")}</a>
+        {h.next ? <Link href={`/hadith/${h.next.slug}`}>{t("Next: {label}", { label: ref(h.next.label) })}</Link> : <span />}
       </nav>
     </article>
   );
@@ -196,12 +204,12 @@ function CitedBy({ h }: { h: H }) {
   return (
     <section className="block" id="fatwas">
       <h2>{plural(own.count + other.count, "fatwa cites it", "fatwas cite it")}</h2>
-      <p className="soft">Answers of scholars that quote this narration. They are opinions: what is graded here is the narration, not the fatwa.</p>
+      <p className="soft">{t("Answers of scholars that quote this narration. They are opinions: what is graded here is the narration, not the fatwa.")}</p>
       {own.count > 0 && <Citing slug={h.slug} part={own} />}
       {other.count > 0 && (
         <>
           <h3>
-            {num(other.count)} in {TONGUE[other.lang]}
+            {t(`{n} in ${TONGUE[other.lang]}`, { n: num(other.count) })}
           </h3>
           <Citing slug={h.slug} part={other} />
         </>
@@ -216,7 +224,7 @@ function Citing({ slug, part }: { slug: string; part: Fatwas }) {
     <>
       <div className="fatwas" ref={list}>
         {items.map((f) => (
-          <FatwaItem key={f.body + f.num} card={f} note={f.own ? undefined : "Cites the same hadith from another collection"} />
+          <FatwaItem key={f.body + f.num} card={f} note={f.own ? undefined : t("Cites the same hadith from another collection")} />
         ))}
       </div>
       {button(12)}
@@ -228,10 +236,10 @@ function Citing({ slug, part }: { slug: string; part: Fatwas }) {
 function Copy({ h }: { h: H }) {
   const [said, setSaid] = useState("");
   const text = [
-    h.en ? [h.narrator, h.en].filter(Boolean).join(" ") : h.ar,
-    [`${h.label}. ${h.verdict.name}`, gradedBy(h)].filter(Boolean).join(" "),
-    h.from.length ? `From ${h.from.map(personName).join(", ")}` : h.from_text ? `From ${h.from_text}` : "",
-    ...h.notes.map((n) => `Note: ${n}`),
+    rtl() && (h.ur || tongueNow() === "ar") ? (tongueNow() === "ur" ? h.ur!.text : h.ar) : h.en ? [h.narrator, h.en].filter(Boolean).join(" ") : h.ar,
+    [`${ref(h.label)}. ${t(h.verdict.name)}`, gradedBy(h)].filter(Boolean).join(" "),
+    h.from.length ? t("From {who}", { who: h.from.map(personName).join(", ") }) : h.from_text ? t("From {who}", { who: h.from_text }) : "",
+    ...h.notes.map((n) => t("Note: {n}", { n: say(n) })),
     h.url ?? "",
   ]
     .filter(Boolean)
@@ -241,23 +249,21 @@ function Copy({ h }: { h: H }) {
       if (navigator.clipboard) await navigator.clipboard.writeText(text);
       else {
         // a page opened over plain http from another device has no clipboard access
-        const t = document.body.appendChild(Object.assign(document.createElement("textarea"), { value: text }));
-        t.select();
+        const box = document.body.appendChild(Object.assign(document.createElement("textarea"), { value: text }));
+        box.select();
         const ok = document.execCommand("copy");
-        t.remove();
+        box.remove();
         if (!ok) throw new Error();
       }
-      setSaid("Copied");
+      setSaid(t("Copied"));
     } catch {
-      setSaid("This browser does not allow copying. Select the text instead.");
+      setSaid(t("This browser does not allow copying. Select the text instead."));
     }
     setTimeout(() => setSaid(""), 4000);
   };
   return (
     <p className="row">
-      <button className="btn quiet" onClick={copy}>
-        Copy with reference and grading
-      </button>
+      <button className="btn quiet" onClick={copy}>{t("Copy with reference and grading")}</button>
       <span role="status" className="soft">
         {said}
       </span>
@@ -282,34 +288,32 @@ export function Grading({ v, h }: { v: Verdict; h: Pick<H, "grades"> }) {
   const terms = TERMS.filter(([rx]) => rx.test(said));
   return (
     <section className="block" id="grading">
-      <h2>How it is graded</h2>
+      <h2>{t("How it is graded")}</h2>
       <p>
-        <Grade tier={v.tier}>{v.name}</Grade> <span className="soft">{v.gloss}.</span> {v.why}
+        <Grade tier={v.tier}>{v.name}</Grade> <span className="soft">{t(v.gloss) + stop()}</span> {say(v.why)}
       </p>
       {h.grades.length > 0 && (
         <table className="grades">
           <thead>
             <tr>
-              <th scope="col">Scholar</th>
-              <th scope="col">Their words</th>
-              <th scope="col" className="wide">
-                Where from
-              </th>
+              <th scope="col">{t("Scholar")}</th>
+              <th scope="col">{t("Their words")}</th>
+              <th scope="col" className="wide">{t("Where from")}</th>
             </tr>
           </thead>
           <tbody>
             {h.grades.map((g, i) => (
               <tr key={i}>
-                <th scope="row">{g.by}</th>
+                <th scope="row">{t(g.by)}</th>
                 <td>
-                  {g.label && <span>{g.label}</span>}
+                  {g.label && !(rtl() && g.ar) && <bdi>{g.label}</bdi>}
                   {g.ar && (
                     <bdi lang="ar" className="ar-inline">
                       {g.ar}
                     </bdi>
                   )}
                 </td>
-                <td className="wide soft">{g.edition ?? (g.kind === "compiler" ? "The text of the book itself" : "Published gradings")}</td>
+                <td className="wide soft">{g.edition ? <bdi>{g.edition}</bdi> : g.kind === "compiler" ? t("The text of the book itself") : t("Published gradings")}</td>
               </tr>
             ))}
           </tbody>
@@ -317,10 +321,10 @@ export function Grading({ v, h }: { v: Verdict; h: Pick<H, "grades"> }) {
       )}
       {terms.length > 0 && (
         <dl className="terms small">
-          {terms.map(([, t, d]) => (
-            <div key={t}>
-              <dt>{t}</dt>
-              <dd>{d}</dd>
+          {terms.map(([, name, d]) => (
+            <div key={name}>
+              <dt>{t(name)}</dt>
+              <dd>{t(d)}</dd>
             </div>
           ))}
         </dl>
@@ -341,43 +345,45 @@ function Chain({ h }: { h: H }) {
   if (!h.tree && h.record === null)
     return (
       <section className="block" id="chain">
-        <h2>Who passed it on</h2>
-        <p>Our sources do not record a chain of narrators for this entry.</p>
+        <h2>{t("Who passed it on")}</h2>
+        <p>{t("Our sources do not record a chain of narrators for this entry.")}</p>
       </section>
     );
   return (
     <section className="block chain" id="chain">
-      <h2>Who passed it on</h2>
+      <h2>{t("Who passed it on")}</h2>
       {h.record !== null && (
-        <div className="switch" role="group" aria-label="Which chains to draw">
-          <button aria-pressed={!every} onClick={() => setEvery(false)}>
-            This narration
-          </button>
-          <button aria-pressed={every} onClick={() => setEvery(true)}>
-            Every route it took
-          </button>
+        <div className="switch" role="group" aria-label={t("Which chains to draw")}>
+          <button aria-pressed={!every} onClick={() => setEvery(false)}>{t("This narration")}</button>
+          <button aria-pressed={every} onClick={() => setEvery(true)}>{t("Every route it took")}</button>
         </div>
       )}
       {!every &&
         (h.tree ? (
           <>
             <p className="soft">
-              Read it from the top: each person passed it to the one below, down to {h.tree_how === "recorded" ? "the author of the book" : "the man who told the author"}.
-              {h.tree.chains > 1 && ` It came to him by ${num(h.tree.chains)} routes.`}
-              {h.source && ` This is the chain of ${h.source.label}, which the anthology quotes.`}
-              {h.tree_how !== "recorded" && " The library has no recorded chain here, so this one was read from the names in the Arabic text."}
-              {h.tree_shared && " The library keeps several entries together at this point, so some of these routes may belong to the neighbouring entry."}
+              {[
+                h.tree_how === "recorded"
+                  ? t("Read it from the top: each person passed it to the one below, down to the author of the book.")
+                  : t("Read it from the top: each person passed it to the one below, down to the man who told the author."),
+                h.tree.chains > 1 && t("It came to him by {n} routes.", { n: num(h.tree.chains) }),
+                h.source && t("This is the chain of {source}, which the anthology quotes.", { source: ref(h.source.label) }),
+                h.tree_how !== "recorded" && t("The library has no recorded chain here, so this one was read from the names in the Arabic text."),
+                h.tree_shared && t("The library keeps several entries together at this point, so some of these routes may belong to the neighbouring entry."),
+              ]
+                .filter(Boolean)
+                .join(" ")}
             </p>
-            <Tree data={h.tree} label={`Chain of narrators of ${h.label}`} />
+            <Tree data={h.tree} label={t("Chain of narrators of {label}", { label: ref(h.label) })} />
           </>
         ) : (
-          <p>Our sources do not record a chain for this entry. You can still see the routes of the same narration elsewhere.</p>
+          <p>{t("Our sources do not record a chain for this entry. You can still see the routes of the same narration elsewhere.")}</p>
         ))}
       {every && (
         <>
           <div className="controls">
             <label>
-              Look in{" "}
+              {t("Look in")}{" "}
               <select
                 value={scope}
                 onChange={(e) => {
@@ -385,18 +391,18 @@ function Chain({ h }: { h: H }) {
                   setScope(e.target.value as keyof typeof SCOPE);
                 }}
               >
-                {Object.entries(SCOPE).map(([k, t]) => (
+                {Object.entries(SCOPE).map(([k, name]) => (
                   <option key={k} value={k}>
-                    {t}
+                    {t(name)}
                   </option>
                 ))}
               </select>
             </label>
             {r && (r.companions.length > 1 || person) && (
               <label>
-                from{" "}
+                {t("from")}{" "}
                 <select value={person} onChange={(e) => setPerson(e.target.value)}>
-                  <option value="">everyone who told it</option>
+                  <option value="">{t("everyone who told it")}</option>
                   {r.companions.map((c) => (
                     <option key={c.id} value={c.id}>
                       {personName(c)} ({num(c.routes)})
@@ -406,18 +412,23 @@ function Chain({ h }: { h: H }) {
               </label>
             )}
           </div>
-          {loading && <Waiting what="Drawing the routes" />}
+          {loading && <Waiting what={t("Drawing the routes")} />}
           {error && <Trouble error={error} retry={retry} inline />}
-          {r && r.total === 0 && <p>No chains are recorded there. Try the whole library.</p>}
+          {r && r.total === 0 && <p>{t("No chains are recorded there. Try the whole library.")}</p>}
           {r && r.total > 0 && (
             <>
               <p className="soft">
-                {plural(r.total, "route")} in {SCOPE[scope]}
-                {person && ` of the ${num(r.all)} there are`}
-                {r.shown < r.total && `, of which the first ${num(r.shown)} are drawn. Choose one Companion to see theirs apart`}.
-                {pivot && ` The routes branch out most from ${personName(pivot)}.`}
+                {[
+                  person
+                    ? t("{n} in {scope} of the {all} there are.", { n: plural(r.total, "route"), scope: t(SCOPE[scope]), all: num(r.all) })
+                    : t("{n} in {scope}.", { n: plural(r.total, "route"), scope: t(SCOPE[scope]) }),
+                  r.shown < r.total && t("The first {n} are drawn. Choose one Companion to see theirs apart.", { n: num(r.shown) }),
+                  pivot && t("The routes branch out most from {who}.", { who: personName(pivot) }),
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
               </p>
-              <Tree data={r} pivot={r.pivot} label={`Every recorded route of ${h.label} in ${SCOPE[scope]}`} />
+              <Tree data={r} pivot={r.pivot} label={t("Every recorded route of {label} in {scope}", { label: ref(h.label), scope: t(SCOPE[scope]) })} />
             </>
           )}
         </>
@@ -434,14 +445,14 @@ function Places({ items }: { items: Place[] }) {
       <ul className="places">
         {shown.map((p) => (
           <li key={p.slug}>
-            <Link href={`/hadith/${p.slug}`}>{p.label}</Link>
+            <Link href={`/hadith/${p.slug}`}>{ref(p.label)}</Link>
             <Grade tier={p.tier}>{p.grade}</Grade>
           </li>
         ))}
       </ul>
       {items.length > shown.length && (
         <button className="btn quiet" onClick={() => setAll(true)}>
-          Show all {num(items.length)}
+          {t("Show all {n}", { n: num(items.length) })}
         </button>
       )}
     </>
@@ -455,22 +466,22 @@ function Elsewhere({ h }: { h: H }) {
   if (!found(h)) return null;
   return (
     <section className="block" id="elsewhere">
-      <h2>The same narration elsewhere</h2>
+      <h2>{t("The same narration elsewhere")}</h2>
       {c.length > 0 ? (
         <>
-          <p className="soft">Entries that report the same thing in much the same words. Each has its own chain and its own grading.</p>
+          <p className="soft">{t("Entries that report the same thing in much the same words. Each has its own chain and its own grading.")}</p>
           <Places items={c} />
         </>
       ) : (
-        <p className="soft">We did not find it in the other collections.</p>
+        <p className="soft">{t("We did not find it in the other collections.")}</p>
       )}
       {h.quoted_in.length > 0 && (
         <p>
-          Quoted in{" "}
+          {t("Quoted in")}{" "}
           {h.quoted_in.map((q, i) => (
             <span key={q.slug}>
               {i > 0 && ", "}
-              <Link href={`/hadith/${q.slug}`}>{q.label}</Link>
+              <Link href={`/hadith/${q.slug}`}>{ref(q.label)}</Link>
             </span>
           ))}
           .
@@ -479,7 +490,7 @@ function Elsewhere({ h }: { h: H }) {
       {library > 1 && (
         <details>
           <summary>
-            {plural(library, "report")} of it in {plural(books.length, "book")} of the Arabic library
+            {t("{n} of it in {b} of the Arabic library", { n: plural(library, "report"), b: plural(books.length, "book") })}
           </summary>
           <ul className="places books">
             {books.map((b) => (
@@ -489,8 +500,8 @@ function Elsewhere({ h }: { h: H }) {
                 </Link>
                 <span className="soft">
                   <bdi lang="ar">{b.author}</bdi>
-                  {b.died ? `, died ${b.died} AH` : ""}
-                  {b.n > 1 && `, ${b.n} times`}
+                  {b.died ? t(", died {year}", { year: t("{ah} AH", { ah: b.died }) }) : ""}
+                  {b.n > 1 && t(", {n} times", { n: b.n })}
                 </span>
               </li>
             ))}
@@ -499,8 +510,8 @@ function Elsewhere({ h }: { h: H }) {
       )}
       {related.length > 0 && (
         <details>
-          <summary>{plural(related.length, "other entry", "other entries")} on the same subject</summary>
-          <p className="soft">Not the same narration: another part of the event, or something close to it told by someone else.</p>
+          <summary>{t("{n} on the same subject", { n: plural(related.length, "other entry", "other entries") })}</summary>
+          <p className="soft">{t("Not the same narration: another part of the event, or something close to it told by someone else.")}</p>
           <Places items={related} />
         </details>
       )}
